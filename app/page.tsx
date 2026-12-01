@@ -11,10 +11,9 @@ import { assignKeys } from "@/lib/diff";
 import type { ReasonStep } from "@/lib/reasoning";
 import { planForRun, previousRun, readPlans, recordRun, writePlans, type Plan } from "@/lib/plans";
 import { ThreadWorkspace } from "@/components/ThreadWorkspace";
-import { NavRail } from "@/components/NavRail";
+import { AppSidebar, SidebarControls } from "@/components/app-sidebar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { MobileBar } from "@/components/MobileBar";
-import { Panel } from "@/components/rail/panels";
 import { WorkspaceRail } from "@/components/rail/WorkspaceRail";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_EFFORT, type Effort } from "@/lib/effort";
@@ -26,7 +25,7 @@ import {
   type LlmSettings,
 } from "@/lib/byok";
 import { BeamToggle } from "@/components/BeamToggle";
-import { Sidebar } from "@/components/ui/sidebar";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { bandLabel } from "@/lib/score";
 import type { Analysis } from "@/lib/schema";
 import {
@@ -869,7 +868,6 @@ export default function Home() {
     }
   }, []);
 
-  const toggleChats = useCallback(() => setChatsOpen(!leftOpen), [leftOpen, setChatsOpen]);
 
   // Escape closes the panel, as it would a drawer anywhere else.
   useEffect(() => {
@@ -906,39 +904,30 @@ export default function Home() {
   );
 
   return (
-    <div className="relative flex min-h-dvh">
-      {/* ---- the sidebar, on the left edge -------------------------------- */}
-      <NavRail
-        chatsOpen={leftOpen}
-        onNewChat={create}
-        onChats={toggleChats}
+    <SidebarProvider open={leftOpen} onOpenChange={setChatsOpen} className="relative min-h-dvh">
+      <AppSidebar
+        workspaces={workspaces.map((w) => ({
+          workspace: w,
+          title: titleOf(w),
+          reports: reportsOf(w, analyses).length,
+          messages: w.messages.length,
+        }))}
+        currentId={currentId}
+        onSelect={select}
+        onCreate={create}
+        onDelete={remove}
+        onRename={renameSession}
+        onArchive={archiveSession}
+        onRestore={restoreSession}
         onSettings={() => {
-          // A page, not a panel: the whole point of moving it out of the rail.
+          // A page, not a panel: Settings lives on its own route.
           window.location.href = "/settings";
         }}
       />
 
-      {/* ---- left panel: the chat list ------------------------------------ */}
-      <Sidebar open={leftOpen} onOpenChange={setChatsOpen} label="Chats">
-        <Panel className="w-[15rem]">
-          <WorkspaceRail
-            workspaces={workspaces.map((w) => ({
-              workspace: w,
-              title: titleOf(w),
-              reports: reportsOf(w, analyses).length,
-              messages: w.messages.length,
-            }))}
-            currentId={currentId}
-            onSelect={select}
-            onCreate={create}
-            onDelete={remove}
-            onRename={renameSession}
-            onArchive={archiveSession}
-            onRestore={restoreSession}
-          />
-        </Panel>
-      </Sidebar>
-
+      <SidebarControls>
+        {(chats) => (
+          <>
       {/* ---- the thread --------------------------------------------------- */}
       <div className="flex min-w-0 flex-1 flex-col">
         {threaded ? (
@@ -950,8 +939,8 @@ export default function Home() {
               reports: reportsOf(w, analyses).length,
             }))}
             currentId={currentId}
-            chatsOpen={leftOpen}
-            onToggleChats={toggleChats}
+            chatsOpen={chats.isOpen}
+            onToggleChats={chats.toggle}
             onRename={rename}
             onSelect={select}
             onDelete={remove}
@@ -959,8 +948,16 @@ export default function Home() {
           />
         ) : (
           /* A new workspace keeps the bare canvas: the question and the box. */
-          <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-end gap-[0.375rem] px-[0.75rem] py-[0.625rem]">
-            <span className="pointer-events-auto">
+          <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-[0.375rem] px-[0.75rem] py-[0.625rem]">
+            {/* Only while collapsed: open, the sidebar's own header has the brand. */}
+            {!chats.isOpen ? (
+              <span className="pointer-events-auto">
+                <SidebarTrigger />
+              </span>
+            ) : (
+              <span />
+            )}
+            <span className="pointer-events-auto ml-auto">
               <BeamToggle />
             </span>
           </div>
@@ -1048,7 +1045,7 @@ export default function Home() {
           the bottom of the screen instead of disappearing entirely. */}
       <MobileBar
         onNewChat={create}
-        onChats={toggleChats}
+        onChats={chats.toggle}
         onSettings={() => {
           window.location.href = "/settings";
         }}
@@ -1061,6 +1058,9 @@ export default function Home() {
       <div className="pointer-events-none fixed bottom-[calc(3.25rem+env(safe-area-inset-bottom))] right-[0.5rem] z-10 md:bottom-[0.25rem]">
         <SiteFooter className="pointer-events-auto" />
       </div>
-    </div>
+          </>
+        )}
+      </SidebarControls>
+    </SidebarProvider>
   );
 }
