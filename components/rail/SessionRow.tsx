@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { Archive, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, MoreHorizontal, RotateCcw } from "lucide-react";
 import { DeleteButton } from "@/components/rare/delete-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,7 +26,6 @@ export function SessionRow({
 }) {
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(item.title);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const menu = useRef<HTMLDetailsElement>(null);
   const { workspace, title, messages, reports } = item;
   const archived = Boolean(workspace.archivedAt);
@@ -92,13 +91,20 @@ export function SessionRow({
               {archived ? <RotateCcw aria-hidden className="size-3.5" /> : <Archive aria-hidden className="size-3.5" />}
               {archived ? "Restore" : "Archive"}
             </button>
-            <button
-              type="button"
-              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs text-[var(--to-danger)] hover:bg-[var(--to-surface-2)]"
-              onClick={() => setConfirmingDelete(true)}
-            >
-              <Trash2 aria-hidden className="size-3.5" /> Delete
-            </button>
+            {/* The one delete control for the row: hold to delete, the same
+                control the Report header uses. No second button. */}
+            <div className="mt-1 flex items-center justify-end border-t border-[var(--to-border)]/70 px-1 pt-1.5">
+              <DeleteButton
+                tile={28}
+                className="rounded-md"
+                triggerLabel={`Delete ${title}${reports > 0 ? ` and its ${reports === 1 ? "report" : `${reports} reports`}` : ""}`}
+                onConfirm={onDelete}
+                onCancel={() => {
+                  // Focus returns to the row's actions, not the page.
+                  menu.current?.querySelector("summary")?.focus();
+                }}
+              />
+            </div>
           </div>
         </details>
       </div>
@@ -120,27 +126,6 @@ export function SessionRow({
         </form>
       )}
 
-      {confirmingDelete && (
-        <div className="px-3 pb-2">
-          <p className="text-xs leading-relaxed text-ink-3">
-            Permanently delete “{title}” and its {reports === 1 ? "report" : `${reports} reports`}?
-          </p>
-          <DeleteButton
-            tile={28}
-            className="mt-1 rounded-md"
-            onConfirm={() => {
-              onDelete();
-              setConfirmingDelete(false);
-            }}
-            onCancel={() => {
-              // The confirmation unmounts the button that just took focus, so
-              // hand focus to the row's actions first.
-              menu.current?.querySelector("summary")?.focus();
-              setConfirmingDelete(false);
-            }}
-          />
-        </div>
-      )}
     </li>
   );
 }

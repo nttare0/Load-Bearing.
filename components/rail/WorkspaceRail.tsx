@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Archive, Clock3, Plus, Search } from "lucide-react";
-import { Card } from "@/components/rail/panels";
+import { Archive, Clock3, Search } from "lucide-react";
 import { SessionRow } from "@/components/rail/SessionRow";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,50 +52,39 @@ export function WorkspaceRail({
   );
 
   return (
-    <Card grow className="rounded-none border-0">
-      <div className="flex shrink-0 flex-col gap-3 border-b border-[var(--to-border)] p-3">
-        <a href="/" className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
-          <img src="/icon.svg" alt="" width="24" height="24" className="size-6" />
-          <span>Load-Bearing</span>
-        </a>
+    <div className="flex flex-col gap-2">
+      <label className="relative block">
+        <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
+        <Input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search conversations"
+          aria-label="Search conversations"
+          className="h-9 pl-9 text-sm"
+        />
+      </label>
 
-        <Button type="button" onClick={onCreate} className="w-full justify-start gap-2">
-          <Plus aria-hidden className="size-4" /> New analysis
-        </Button>
+      <Button
+        type="button"
+        variant={includeArchived ? "secondary" : "ghost"}
+        size="sm"
+        aria-pressed={includeArchived}
+        onClick={() => setIncludeArchived((value) => !value)}
+        className="w-full justify-start gap-2 text-ink-3"
+      >
+        <Archive aria-hidden className="size-3.5" />
+        Include archived
+        {archivedMatches > 0 && <span className="ml-auto tabular-nums">{archivedMatches}</span>}
+      </Button>
 
-        <label className="relative block">
-          <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
-          <Input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search conversations"
-            aria-label="Search conversations"
-            className="h-9 pl-9 text-sm"
-          />
-        </label>
-
-        <Button
-          type="button"
-          variant={includeArchived ? "secondary" : "ghost"}
-          size="sm"
-          aria-pressed={includeArchived}
-          onClick={() => setIncludeArchived((value) => !value)}
-          className="w-full justify-start gap-2 text-ink-3"
-        >
-          <Archive aria-hidden className="size-3.5" />
-          Include archived
-          {archivedMatches > 0 && <span className="ml-auto tabular-nums">{archivedMatches}</span>}
-        </Button>
-      </div>
-
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex flex-col">
         <div className="flex shrink-0 items-center justify-between px-3 py-2">
           <h2 className="text-xs font-medium text-ink-2">Recent sessions</h2>
           <span className="text-xs tabular-nums text-ink-3">{matches.length}</span>
         </div>
 
-        <ul aria-label="Conversation history" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-2">
+        <ul aria-label="Conversation history" className="px-1 pb-2">
           {groups.map(({ label, items }) => (
             <li key={label}>
               <h3 className="sticky top-0 z-10 bg-[var(--to-surface)] px-2 py-1.5 text-[0.6875rem] font-medium uppercase tracking-wide text-ink-3">
@@ -148,6 +136,6 @@ export function WorkspaceRail({
           </Button>
         )}
       </div>
-    </Card>
+    </div>
   );
 }
