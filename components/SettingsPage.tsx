@@ -155,7 +155,7 @@ export function SettingsPage({
   const keyBroken = Boolean(draft.key.trim()) && !checked.ok;
 
   return (
-    <div className="mx-auto flex w-full max-w-[40rem] flex-col gap-[1.75rem] px-[1rem] pb-[3rem] pt-[1rem] sm:px-[1.5rem] sm:pt-[1.5rem]">
+    <div className="mx-auto flex w-full max-w-[40rem] flex-col gap-[2.5rem] px-[1rem] pb-[3rem] pt-[1rem] sm:px-[1.5rem] sm:pt-[1.5rem]">
       <Link
         href="/"
         className="flex w-fit items-center gap-[0.25rem] text-[0.8125rem] text-ink-2 hover:text-foreground"
@@ -173,7 +173,7 @@ export function SettingsPage({
 
       {/* ---- in use now: four facts, no controls ----------------------------- */}
       <section aria-label="In use now">
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--to-radius)] border border-[var(--to-border)] bg-[var(--to-border)] sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-x-[1.5rem] gap-y-[0.875rem] border-y border-[var(--to-border)] py-[0.875rem] sm:grid-cols-4">
           <Fact label="Model" value={model ? prettyModel(model) : "None"} />
           <Fact
             label="Key"
@@ -257,7 +257,7 @@ export function SettingsPage({
           <div
             role="radiogroup"
             aria-labelledby="provider-label"
-            className="inline-flex w-fit gap-[0.25rem] rounded-[var(--to-radius-sm)] border border-[var(--to-border)] p-[0.1875rem]"
+            className="flex gap-[1.25rem] border-b border-[var(--to-border)]"
           >
             {(["auto", "anthropic", "gemini"] as const).map((choice) => {
               const active = draft.provider === choice;
@@ -271,10 +271,10 @@ export function SettingsPage({
                     setDraft((d) => ({ ...d, provider: choice as ProviderId | "auto" }));
                     setResult(null);
                   }}
-                  className={`flex items-center justify-center rounded-[calc(var(--to-radius-sm)-0.125rem)] px-[0.75rem] text-[0.8125rem] transition-colors ${TOUCH} sm:py-[0.25rem] ${
+                  className={`-mb-px flex items-center border-b-2 pb-[0.375rem] text-[0.875rem] transition-colors ${TOUCH} sm:min-h-0 ${
                     active
-                      ? "bg-[var(--to-surface-2)] text-foreground"
-                      : "text-ink-2 hover:text-foreground"
+                      ? "border-[var(--to-ink)] text-foreground"
+                      : "border-transparent text-ink-2 hover:text-foreground"
                   }`}
                 >
                   {choice === "auto" ? "Detect from key" : choice === "anthropic" ? "Anthropic" : "Gemini"}
@@ -289,7 +289,7 @@ export function SettingsPage({
             type="checkbox"
             checked={draft.remember}
             onChange={(event) => setDraft((d) => ({ ...d, remember: event.target.checked }))}
-            className="mt-[0.1875rem] size-4 shrink-0 accent-[var(--to-accent)]"
+            className="mt-[0.1875rem] size-4 shrink-0 accent-[var(--to-ink)]"
           />
           <span>
             Remember on this device. When off, the key lives only in this tab, and closing the tab
@@ -374,7 +374,7 @@ export function SettingsPage({
         aside={THINKING[thinking].label}
         description="How hard the model works before it answers. It reaches the model as a thinking budget, so this is a real cost, not a preference."
       >
-        <div role="radiogroup" aria-label="How hard the model thinks" className="flex flex-col gap-[0.375rem]">
+        <div role="radiogroup" aria-label="How hard the model thinks" className="flex flex-col border-t border-[var(--to-border)]">
           {EFFORTS.map((effort) => {
             const spec = THINKING[effort];
             const active = effort === thinking;
@@ -385,20 +385,16 @@ export function SettingsPage({
                 role="radio"
                 aria-checked={active}
                 onClick={() => onThinking(effort)}
-                className={`flex items-start gap-[0.625rem] rounded-[var(--to-radius-sm)] border px-[0.75rem] py-[0.5rem] text-left transition-colors ${TOUCH} ${
-                  active
-                    ? "border-[var(--to-border-strong)] bg-[var(--to-surface-2)]"
-                    : "border-[var(--to-border)] hover:bg-[var(--to-surface-2)]"
-                }`}
+                className={`flex items-start gap-[0.75rem] border-b border-[var(--to-border)] py-[0.75rem] text-left transition-colors ${TOUCH} hover:text-foreground`}
               >
                 {/* A radio, drawn: filled and ringed when chosen. */}
                 <span
                   aria-hidden
                   className={`mt-[0.1875rem] flex size-4 shrink-0 items-center justify-center rounded-full border ${
-                    active ? "border-[var(--to-accent)]" : "border-[var(--to-border-strong)]"
+                    active ? "border-[var(--to-ink)]" : "border-[var(--to-border-strong)]"
                   }`}
                 >
-                  {active && <span className="size-2 rounded-full bg-[var(--to-accent)]" />}
+                  {active && <span className="size-2 rounded-full bg-[var(--to-ink)]" />}
                 </span>
 
                 <span className="flex min-w-0 flex-1 flex-col gap-[0.125rem]">
@@ -507,7 +503,7 @@ function Section({
   return (
     <section
       aria-labelledby={id}
-      className="flex flex-col gap-[1rem] border-t border-[var(--to-border)] pt-[1.5rem]"
+      className="flex flex-col gap-[1.125rem]"
     >
       <div className="flex flex-col gap-[0.25rem]">
         <div className="flex flex-wrap items-baseline justify-between gap-x-[0.75rem] gap-y-[0.125rem]">
@@ -526,7 +522,7 @@ function Section({
 /** One fact about the current state, with no control on it. */
 function Fact({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="flex min-w-0 flex-col gap-[0.125rem] bg-[var(--to-surface)] px-[0.75rem] py-[0.5rem]">
+    <div className="flex min-w-0 flex-col gap-[0.125rem]">
       <dt className="text-[0.75rem] text-ink-2">{label}</dt>
       <dd
         className={`truncate text-[0.875rem] text-foreground ${mono ? "font-mono" : ""}`}
