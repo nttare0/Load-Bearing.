@@ -907,19 +907,25 @@ export default function Home() {
   return (
     <SidebarProvider open={leftOpen} onOpenChange={setChatsOpen} className="relative min-h-dvh">
       <AppSidebar
-        workspaces={workspaces.map((w) => ({
-          workspace: w,
-          title: titleOf(w),
-          reports: reportsOf(w, analyses).length,
-          messages: w.messages.length,
-        }))}
-        currentId={currentId}
-        onSelect={select}
-        onCreate={create}
-        onDelete={remove}
-        onRename={renameSession}
-        onArchive={archiveSession}
-        onRestore={restoreSession}
+        chats={
+          <>
+            <WorkspaceRail
+              workspaces={workspaces.map((w) => ({
+                workspace: w,
+                title: titleOf(w),
+                reports: reportsOf(w, analyses).length,
+                messages: w.messages.length,
+              }))}
+              currentId={currentId}
+              onSelect={select}
+              onCreate={create}
+              onDelete={remove}
+              onRename={renameSession}
+              onArchive={archiveSession}
+              onRestore={restoreSession}
+            />
+          </>
+        }
       />
 
       <SidebarControls>
