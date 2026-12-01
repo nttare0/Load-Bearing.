@@ -5,6 +5,7 @@ import { Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import AIPrompt, { type PromptModel } from "@/components/ai-prompt";
 import { THINKING, type Effort } from "@/lib/effort";
+import type { MessageFile } from "@/lib/workspace";
 
 /**
  * The composer: the Kokonut prompt box, wired to the page's send path.
@@ -40,25 +41,32 @@ const BOX_MODELS: PromptModel[] = [
  * Reads uploaded files to text with the existing extractor. A file that does not
  * come back as text is left out, and the person is told which one.
  */
-async function readFiles(files: File[]): Promise<string[]> {
+async function readFiles(
+  files: File[],
+): Promise<{ texts: string[]; attached: MessageFile[] }> {
   const texts: string[] = [];
+  const attached: MessageFile[] = [];
   for (const file of files) {
     let text: string | undefined;
+    let pages: number | null = null;
     try {
       const body = new FormData();
       body.append("file", file);
       const response = await fetch("/api/extract", { method: "POST", body });
-      text = ((await response.json()) as { text?: string }).text;
+      const data = (await response.json()) as { text?: string; pages?: number | null };
+      text = data.text;
+      pages = typeof data.pages === "number" && data.pages > 0 ? data.pages : null;
     } catch {
       // Handled below with the rest of the failures.
     }
     if (text) {
       texts.push(text);
+      attached.push({ name: file.name, size: file.size, pages });
     } else {
       toast.message(`Could not read ${file.name}, so it was not sent.`);
     }
   }
-  return texts;
+  return { texts, attached };
 }
 
 export function Composer({
@@ -78,7 +86,7 @@ export function Composer({
    * Hand the message over. The page asks `/api/intent` and dispatches to the
    * pipeline or the research route; the composer does not care which.
    */
-  onSend: (text: string, keep: boolean, effort?: string) => void | Promise<void>;
+  onSend: (text: string, keep: boolean, effort?: string, files?: MessageFile[]) => void | Promise<void>;
   busy: boolean;
   aiMode: "demo" | "live" | null;
   workspaceName: string;
@@ -115,10 +123,10 @@ export function Composer({
         }}
         busy={busy}
         onSubmit={async (value, _model, { effort, files }) => {
-          const extracted = files.length > 0 ? await readFiles(files) : [];
-          const message = [value, ...extracted].filter((part) => part.trim().length > 0).join("\n\n");
+          const read = files.length > 0 ? await readFiles(files) : { texts: [], attached: [] };
+          const message = [value, ...read.texts].filter((part) => part.trim().length > 0).join("\n\n");
           const level = (effort && levelFromLabel(effort)) || thinking;
-          await onSend(message, keep, level);
+          await onSend(message, keep, level, read.attached.length > 0 ? read.attached : undefined);
         }}
         onStop={() => {
           // The run keeps going to the end: half an analysis would be a claim

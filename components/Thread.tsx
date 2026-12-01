@@ -2,6 +2,7 @@
 
 import { Fragment } from "react";
 import { FlaskConical, MessageSquare, Search, Sparkles } from "lucide-react";
+import AIAttachment from "@/components/ai-attachment";
 import { CollapsibleRow } from "@/components/CollapsibleRow";
 import { PassTrace } from "@/components/PassTrace";
 import { ReasoningPanel } from "@/components/ReasoningPanel";
@@ -55,6 +56,15 @@ export function Thread({
                   {new Date(message.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
                 </span>
               </div>
+              {message.files?.map((file, index) => (
+                <div key={`${message.id}-file-${index}`} className="max-w-[24rem] pl-[1.25rem] pb-[0.5rem]">
+                  {/* Metadata only: the card shows what was read, never a demo answer. */}
+                  <AIAttachment
+                    file={{ name: file.name, size: file.size, pages: file.pages ?? undefined }}
+                    status="done"
+                  />
+                </div>
+              ))}
               <p className="max-w-[46rem] whitespace-pre-wrap pl-[1.25rem] text-[0.9375rem] leading-[1.6] text-foreground">
                 {message.text}
               </p>

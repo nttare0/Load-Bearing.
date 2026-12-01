@@ -9,6 +9,28 @@ import { inflateRawSync, inflateSync } from "node:zlib";
  * nonsense, which is the one thing this tool must not do.
  */
 
+/**
+ * How many pages a PDF has, read from its page tree, or null when the file does
+ * not say. The root of the tree carries the total in /Count; if that is hidden
+ * (inside a compressed object stream), the page objects themselves are counted.
+ * Null rather than a guess: a wrong count is a confident lie.
+ */
+export function pdfPageCount(buffer: Buffer): number | null {
+  const raw = buffer.toString("latin1");
+
+  let fromTree = 0;
+  for (const match of raw.matchAll(/\/Type\s*\/Pages\b[^>]*?\/Count\s+(\d+)/g)) {
+    fromTree = Math.max(fromTree, Number(match[1]));
+  }
+  for (const match of raw.matchAll(/\/Count\s+(\d+)[^>]*?\/Type\s*\/Pages\b/g)) {
+    fromTree = Math.max(fromTree, Number(match[1]));
+  }
+  if (fromTree > 0) return fromTree;
+
+  const leaves = raw.match(/\/Type\s*\/Page(?![A-Za-z])/g)?.length ?? 0;
+  return leaves > 0 ? leaves : null;
+}
+
 export async function extractPdfText(buffer: Buffer): Promise<string> {
   const raw = buffer.toString("latin1");
   const pieces: string[] = [];

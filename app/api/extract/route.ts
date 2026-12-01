@@ -1,4 +1,4 @@
-import { extractPdfText, extractDocxText, htmlToText } from "@/lib/extract";
+import { extractPdfText, extractDocxText, htmlToText, pdfPageCount } from "@/lib/extract";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -31,7 +31,8 @@ export async function POST(request: Request) {
             { status: 422 }
           );
         }
-        return Response.json({ text: text.slice(0, MAX_CHARS) });
+        // pages is null when the file does not say; the card then shows no count.
+        return Response.json({ text: text.slice(0, MAX_CHARS), pages: pdfPageCount(buffer) });
       }
 
       if (name.endsWith(".docx")) {

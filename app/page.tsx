@@ -43,6 +43,7 @@ import {
   writeCurrentId,
   writeWorkspaces,
   type Message,
+  type MessageFile,
   type Workspace,
   type WorkspaceReadIssue,
   type WriteFailure,
@@ -300,14 +301,20 @@ export default function Home() {
     async (
       text: string,
       keep: boolean,
-      options?: { planId?: string; quiet?: boolean; effort?: string }
+      options?: { planId?: string; quiet?: boolean; effort?: string; files?: MessageFile[] }
     ) => {
       if (!current) return;
       setBusy(true);
       // A re-run is the same plan again, so it does not repeat the plan text in
       // the thread: the report it produces carries the diff instead.
       if (!options?.quiet) {
-        append({ id: newId(), role: "user", text, at: new Date().toISOString() });
+        append({
+          id: newId(),
+          role: "user",
+          text,
+          at: new Date().toISOString(),
+          ...(options?.files?.length ? { files: options.files } : {}),
+        });
       }
       reasoningRef.current = [];
       setReasoning([]);
@@ -446,10 +453,16 @@ export default function Home() {
 
   // ---- ask about the work: read-only, answered from the workspace ----
   const ask = useCallback(
-    async (question: string, effort?: string) => {
+    async (question: string, effort?: string, files?: MessageFile[]) => {
       if (!current) return;
       setBusy(true);
-      append({ id: newId(), role: "user", text: question, at: new Date().toISOString() });
+      append({
+        id: newId(),
+        role: "user",
+        text: question,
+        at: new Date().toISOString(),
+        ...(files?.length ? { files } : {}),
+      });
 
       // Everything this workspace has produced goes in as context, so the
       // answer can be checked against the report rather than trusted.
@@ -538,7 +551,7 @@ export default function Home() {
    * a mis-route is visible rather than mysterious.
    */
   const send = useCallback(
-    async (text: string, keep: boolean, effort?: string) => {
+    async (text: string, keep: boolean, effort?: string, files?: MessageFile[]) => {
       if (!current) return;
 
       let intent: "plan" | "question" = "plan";
@@ -560,8 +573,8 @@ export default function Home() {
         // Unreachable classifier: fall through to the default and say so.
       }
 
-      if (intent === "question") await ask(text, effort);
-      else await analyze(text, keep, { effort });
+      if (intent === "question") await ask(text, effort, files);
+      else await analyze(text, keep, { effort, files });
 
       // One line on the turn, so the routing is not invisible work. Only shown
       // when the classifier did not get to answer, which is the case worth
@@ -896,7 +909,7 @@ export default function Home() {
 
   const composer = (
     <Composer
-      onSend={(text, keep, effort) => send(text, keep, effort ?? thinking)}
+      onSend={(text, keep, effort, files) => send(text, keep, effort ?? thinking, files)}
       busy={busy}
       aiMode={mode}
       workspaceName={currentTitle}
