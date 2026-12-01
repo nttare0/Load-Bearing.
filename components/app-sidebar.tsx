@@ -1,15 +1,15 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { Plus, Settings2 } from "lucide-react";
+import * as React from "react";
+import { FileText, Plus, Scale, Settings2 } from "lucide-react";
+
+import { NavSecondary } from "@/components/nav-secondary";
 import { WorkspaceRail } from "@/components/rail/WorkspaceRail";
 import type { SessionListItem } from "@/lib/session-list";
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
-  SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
@@ -20,13 +20,12 @@ import {
 } from "@/components/ui/sidebar";
 
 /**
- * The app's sidebar, laid out as the shadcn sidebar-10 block: a header with
- * the brand and the primary action, the scrolling content, and a footer.
+ * The sidebar, in the sidebar-10 layout: a header with the app and the primary
+ * action, the scrolling content, and a secondary navigation at the bottom.
  *
- * What is real here: the saved chats (the list that used to live in the old
- * chat panel), the New analysis action, Settings, and the storage note. The
- * block's sample teams, favourites and placeholder links are not included,
- * because nothing in this app backs them.
+ * The sample data in the block (teams, favourites, workspace pages, inbox
+ * counts) is not used. Every item here is backed by something in this app:
+ * the saved chats, the Settings page, and the legal pages.
  */
 export function AppSidebar({
   workspaces,
@@ -37,7 +36,6 @@ export function AppSidebar({
   onRename,
   onArchive,
   onRestore,
-  onSettings,
 }: {
   workspaces: SessionListItem[];
   currentId: string | null;
@@ -47,10 +45,9 @@ export function AppSidebar({
   onRename: (id: string, name: string) => void;
   onArchive: (id: string) => void;
   onRestore: (id: string) => void;
-  onSettings: () => void;
 }) {
   return (
-    <Sidebar collapsible="offcanvas">
+    <Sidebar className="border-r-0">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -62,7 +59,7 @@ export function AppSidebar({
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={onCreate} tooltip="New analysis">
+            <SidebarMenuButton onClick={onCreate}>
               <Plus />
               <span>New analysis</span>
             </SidebarMenuButton>
@@ -73,35 +70,40 @@ export function AppSidebar({
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel>Chats</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <WorkspaceRail
-              workspaces={workspaces}
-              currentId={currentId}
-              onSelect={onSelect}
-              onCreate={onCreate}
-              onDelete={onDelete}
-              onRename={onRename}
-              onArchive={onArchive}
-              onRestore={onRestore}
-            />
-          </SidebarGroupContent>
+          <WorkspaceRail
+            workspaces={workspaces}
+            currentId={currentId}
+            onSelect={onSelect}
+            onCreate={onCreate}
+            onDelete={onDelete}
+            onRename={onRename}
+            onArchive={onArchive}
+            onRestore={onRestore}
+          />
         </SidebarGroup>
+
+        <NavSecondary
+          className="mt-auto"
+          items={[
+            { title: "Settings", url: "/settings", icon: Settings2 },
+            { title: "Privacy", url: "/privacy", icon: FileText },
+            { title: "Terms", url: "/terms", icon: Scale },
+          ]}
+        />
       </SidebarContent>
 
-      <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton onClick={onSettings} tooltip="Settings">
-              <Settings2 />
-              <span>Settings</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-        <p className="px-2 pt-1 text-xs leading-relaxed text-ink-3">Chats are saved in this browser only.</p>
-      </SidebarFooter>
-
+      <SidebarStorageNote />
       <SidebarRail />
     </Sidebar>
+  );
+}
+
+/** One quiet line at the foot of the sidebar: where the chats are kept. */
+function SidebarStorageNote() {
+  const { state } = useSidebar();
+  if (state === "collapsed") return null;
+  return (
+    <p className="px-3 pb-3 text-xs leading-relaxed text-ink-3">Chats are saved in this browser only.</p>
   );
 }
 
@@ -114,7 +116,7 @@ export function AppSidebar({
 export function SidebarControls({
   children,
 }: {
-  children: (controls: { isOpen: boolean; toggle: () => void }) => ReactNode;
+  children: (controls: { isOpen: boolean; toggle: () => void }) => React.ReactNode;
 }) {
   const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar();
   const isOpen = isMobile ? openMobile : open;

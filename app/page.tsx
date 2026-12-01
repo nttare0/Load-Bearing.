@@ -919,10 +919,6 @@ export default function Home() {
         onRename={renameSession}
         onArchive={archiveSession}
         onRestore={restoreSession}
-        onSettings={() => {
-          // A page, not a panel: Settings lives on its own route.
-          window.location.href = "/settings";
-        }}
       />
 
       <SidebarControls>
