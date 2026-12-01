@@ -191,21 +191,38 @@ export async function generate(opts: GeminiCall): Promise<GeminiResult> {
     response = await post(model, key, body);
   }
 
+  // A reply with no error and no text is a failure too. The health check hit
+  // exactly this: the call succeeded, the model returned nothing, and the
+  // caller got "" with no way to tell. Give the same model one more try after
+  // a pause, then let the fallback walk below try the other models.
+  if (!response.error && isEmptyReply(response)) {
+    await sleep(700);
+    response = await post(model, key, body);
+  }
+
   // Then walk the list once. Two different failures land here: a model this
   // key cannot see is a configuration mistake, and a model that is busy or out
   // of quota is a capacity problem. Both are better answered by the next model
   // than by handing the user an error after a five-pass pipeline.
-  if (response.error && SHOULD_FALL_THROUGH.test(response.error.message ?? "")) {
-    why = reasonFor(response.error);
+  const failedAgain =
+    (response.error && SHOULD_FALL_THROUGH.test(response.error.message ?? "")) ||
+    (!response.error && isEmptyReply(response));
+  if (failedAgain) {
+    why = response.error ? reasonFor(response.error) : "returned an empty reply";
     for (const fallback of GEMINI_MODELS) {
       if (fallback === model) continue;
       model = fallback;
       response = await post(model, key, body);
-      if (!response.error) break;
+      if (!response.error && !isEmptyReply(response)) break;
     }
   }
 
   if (response.error) throw new Error(response.error.message ?? "Gemini returned an error");
+  // Every model answered, and none of them said anything. Say so, instead of
+  // handing an empty string to a schema parser that reports it as bad JSON.
+  if (isEmptyReply(response)) {
+    throw new Error("Gemini returned an empty reply from every model tried. Try again in a minute.");
+  }
 
   // Remember the swap so a caller can say so out loud. Only the first reason
   // matters: it is the model that was asked for that failed.
@@ -248,6 +265,12 @@ function withoutThinking(body: Record<string, unknown>): Record<string, unknown>
   const config = { ...(body.generationConfig as Record<string, unknown>) };
   delete config.thinkingConfig;
   return { ...body, generationConfig: config };
+}
+
+/** No text in any part of the first candidate, with or without a finish reason. */
+function isEmptyReply(response: GeminiResponse): boolean {
+  const candidate = response.candidates?.[0];
+  return !(candidate?.content?.parts ?? []).some((part) => (part.text ?? "").trim().length > 0);
 }
 
 function isEmptyTruncation(response: GeminiResponse): boolean {

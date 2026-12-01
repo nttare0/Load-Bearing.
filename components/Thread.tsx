@@ -94,7 +94,9 @@ export function Thread({
                   {message.text}
                 </p>
                 <p className="lb-mono text-[0.6875rem] leading-[1.5] text-ink-3">
-                  Answered from this workspace only. No sources were opened — run a claim&apos;s test for evidence.
+                  {message.basis === "general"
+                    ? "General knowledge, not checked against a source. Claims about this workspace come from its reports — run a claim's test for evidence."
+                    : "Answered from this workspace only. No sources were opened — run a claim's test for evidence."}
                 </p>
               </div>
             )}

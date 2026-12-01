@@ -491,7 +491,12 @@ export default function Home() {
           }),
         });
 
-        const data = (await response.json()) as { answer?: string; error?: string; mode?: string };
+        const data = (await response.json()) as {
+          answer?: string;
+          error?: string;
+          mode?: string;
+          basis?: "workspace" | "general";
+        };
         const tested = reports.reduce((n, a) => n + a.claims.filter((c) => c.outcome).length, 0);
         const claims = reports.reduce((n, a) => n + a.claims.length, 0);
 
@@ -499,6 +504,7 @@ export default function Home() {
           id: newId(),
           role: "assistant",
           kind: data.answer ? "answer" : "error",
+          basis: data.answer ? (data.basis ?? "general") : undefined,
           text: data.answer ?? data.error ?? "Research failed.",
           at: new Date().toISOString(),
           lookedAt: reports.length ? { analyses: reports.length, claims, tested } : undefined,

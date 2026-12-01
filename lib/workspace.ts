@@ -28,6 +28,11 @@ export type Message = {
   /** Set on the turn that only read the workspace and answered in prose. */
   kind?: "report" | "answer" | "error";
   /**
+   * Where an answer came from. "workspace": the reports in this workspace.
+   * "general": the model's own knowledge, not checked against any source.
+   */
+  basis?: "workspace" | "general";
+  /**
    * What each pass cost in wall clock, when the turn produced a report. Kept
    * with the turn so a slow run is visible after the fact, not only while it
    * is running.
@@ -342,6 +347,7 @@ function isMessage(value: unknown): value is Message {
     typeof value.at === "string" &&
     (value.analysisId === undefined || typeof value.analysisId === "string") &&
     (value.kind === undefined || value.kind === "report" || value.kind === "answer" || value.kind === "error") &&
+    (value.basis === undefined || value.basis === "workspace" || value.basis === "general") &&
     (value.passes === undefined || isArrayOf(value.passes, isMessagePass)) &&
     (value.lookedAt === undefined || isMessageLookedAt(value.lookedAt)) &&
     (value.reasoning === undefined || isArrayOf(value.reasoning, isMessageReasoning));
