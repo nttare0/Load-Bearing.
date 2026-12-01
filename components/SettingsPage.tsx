@@ -476,8 +476,7 @@ export function SettingsPage({
           <div className="flex flex-col gap-[0.5rem] border-t border-[var(--to-border)] px-[0.75rem] py-[0.625rem]">
             <p className="text-[0.8125rem] leading-[1.55] text-ink-2">
               Every chat, plan, report and pasted key, gone from this browser in one go. Chats can
-              be deleted one at a time from the list; this is for when you want all of it gone and
-              do not want to click eight times.
+              be deleted one at a time from the list; this clears all of them at once.
             </p>
             <p className="text-[0.75rem] leading-[1.55] text-ink-3">
               {storage === "supabase"

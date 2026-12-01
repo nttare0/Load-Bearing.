@@ -42,8 +42,8 @@
   --to-accent-soft: hsl(226.5 100% 93.9%);
   --to-on-accent: hsl(0 0% 100%);
   --to-danger: hsl(0 72.2% 50.6%);
-  --to-success: hsl(142.1 76.2% 36.3%);
-  --to-warning: hsl(32.1 94.6% 43.7%);
+  --to-success: hsl(142.1 76.2% 28%);
+  --to-warning: hsl(32.1 94.6% 33%);
   --to-placeholder: var(--to-ink-3);
 
   --to-radius: 0.5rem;
