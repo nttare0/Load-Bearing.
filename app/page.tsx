@@ -26,6 +26,7 @@ import {
   type LlmSettings,
 } from "@/lib/byok";
 import { BeamToggle } from "@/components/BeamToggle";
+import { Sidebar } from "@/components/ui/sidebar";
 import { bandLabel } from "@/lib/score";
 import type { Analysis } from "@/lib/schema";
 import {
@@ -859,16 +860,16 @@ export default function Home() {
    * right column gone it means the left one, which is now the only layout
    * decision on the page: the chat list is either there or it is not.
    */
-  const toggleChats = useCallback(() => {
-    setLeftOpen((prev) => {
-      try {
-        localStorage.setItem(LS_RAIL, prev ? "0" : "1");
-      } catch {
-        // Not worth reporting.
-      }
-      return !prev;
-    });
+  const setChatsOpen = useCallback((open: boolean) => {
+    setLeftOpen(open);
+    try {
+      localStorage.setItem(LS_RAIL, open ? "1" : "0");
+    } catch {
+      // Not worth reporting.
+    }
   }, []);
+
+  const toggleChats = useCallback(() => setChatsOpen(!leftOpen), [leftOpen, setChatsOpen]);
 
   // Escape closes the panel, as it would a drawer anywhere else.
   useEffect(() => {
@@ -918,14 +919,8 @@ export default function Home() {
       />
 
       {/* ---- left panel: the chat list ------------------------------------ */}
-      <div
-        className={`hidden shrink-0 overflow-hidden border-r transition-[width,opacity,border-color] duration-200 ease-out md:flex ${
-          leftOpen
-            ? "w-[15rem] border-[var(--to-border)] opacity-100"
-            : "pointer-events-none w-0 border-transparent opacity-0"
-        }`}
-      >
-        <Panel label="Chats" className="w-[15rem]">
+      <Sidebar open={leftOpen} onOpenChange={setChatsOpen} label="Chats">
+        <Panel className="w-[15rem]">
           <WorkspaceRail
             workspaces={workspaces.map((w) => ({
               workspace: w,
@@ -942,7 +937,7 @@ export default function Home() {
             onRestore={restoreSession}
           />
         </Panel>
-      </div>
+      </Sidebar>
 
       {/* ---- the thread --------------------------------------------------- */}
       <div className="flex min-w-0 flex-1 flex-col">
