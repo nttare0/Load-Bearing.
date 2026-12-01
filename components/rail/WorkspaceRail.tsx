@@ -5,6 +5,7 @@ import { Archive, Clock3, Plus, Search } from "lucide-react";
 import { Card } from "@/components/rail/panels";
 import { SessionRow } from "@/components/rail/SessionRow";
 import { Button } from "@/components/ui/button";
+import { SidebarFooter, SidebarHeader, SidebarTrigger } from "@/components/ui/sidebar";
 import { Input } from "@/components/ui/input";
 import { groupSessions, searchSessions, type SessionListItem } from "@/lib/session-list";
 
@@ -54,11 +55,14 @@ export function WorkspaceRail({
 
   return (
     <Card grow className="rounded-none border-0">
-      <div className="flex shrink-0 flex-col gap-3 border-b border-[var(--to-border)] p-3">
-        <a href="/" className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
-          <img src="/icon.svg" alt="" width="24" height="24" className="size-6" />
-          <span>Load-Bearing</span>
-        </a>
+      <SidebarHeader className="border-b border-[var(--to-border)]">
+        <div className="flex items-center justify-between gap-2">
+          <a href="/" className="flex min-w-0 items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
+            <img src="/icon.svg" alt="" width="24" height="24" className="size-6" />
+            <span className="truncate">Load-Bearing</span>
+          </a>
+          <SidebarTrigger />
+        </div>
 
         <Button type="button" onClick={onCreate} className="w-full justify-start gap-2">
           <Plus aria-hidden className="size-4" /> New analysis
@@ -88,7 +92,7 @@ export function WorkspaceRail({
           Include archived
           {archivedMatches > 0 && <span className="ml-auto tabular-nums">{archivedMatches}</span>}
         </Button>
-      </div>
+      </SidebarHeader>
 
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex shrink-0 items-center justify-between px-3 py-2">
@@ -148,6 +152,9 @@ export function WorkspaceRail({
           </Button>
         )}
       </div>
+      <SidebarFooter>
+        {workspaces.length === 1 ? "1 chat" : `${workspaces.length} chats`} · saved in this browser only
+      </SidebarFooter>
     </Card>
   );
 }
