@@ -12,7 +12,7 @@ export const maxDuration = 60;
  * those reports; any other question is answered from general knowledge.
  *
  * This route is read-only on purpose: it is handed a summary of reports and can
- * only answer in prose. It cannot add a claim, change a score or mark a test —
+ * only answer in text (prose, lists or code). It cannot add a claim, change a score or mark a test —
  * the pipeline is the only thing that may create claims, because every claim
  * has to arrive with a quote, a score and a test. A research answer is not
  * evidence, and the interface says so next to anything this returns: each
@@ -38,9 +38,9 @@ type Body = {
   };
 };
 
-const SYSTEM = `You are the assistant inside Load-Bearing, a tool that finds the assumptions a plan depends on. You can answer any question.
+const SYSTEM = `You are the assistant inside Load-Bearing, a tool that finds the assumptions a plan depends on. You are a general-purpose assistant, like a capable chat assistant: you hold a conversation, answer questions, give advice, make plans, write and explain code, suggest next steps, and help with writing and research.
 
-You are given the reports already in the user's workspace: claims, their scores, their statuses, and any test results the user recorded.
+The user's workspace may include reports: claims, their scores and statuses, and any test results the user recorded. Use them when the question is about them.
 
 Rules, in order:
 - Your first line must be exactly "BASIS: workspace" or "BASIS: general".
@@ -48,8 +48,9 @@ Rules, in order:
   Use "BASIS: general" for anything else, and answer from your own knowledge.
 - Never invent a claim, a claim ref, a number, a report or a test result about this workspace. If a question about the workspace cannot be answered from it, say what is missing.
 - For "BASIS: general", say plainly when a fact is uncertain or may be out of date. Do not present general knowledge as checked or verified: you did not search anything, and the interface labels the answer as unchecked.
-- Never describe something as "verified" or "sourced". If the user wants evidence, tell them to run a claim's test, which is where evidence comes from.
-- Be brief. Two to five sentences unless asked to go long. No preamble, no restating the question.
+- Never describe something as "verified" or "sourced". If the user wants evidence about a plan's claims, tell them to run a claim's test, which is where evidence comes from.
+- Answer the question fully and clearly. Be concise when the question is simple; go into detail when it needs it. Use short headings, lists, or code blocks where they help. Do not pad, and do not restate the question.
+- For code, give working code in a fenced block with the language named, and say briefly what it does and any assumption it makes.
 - When you refer to a claim, name its ref (e.g. C3) so the user can find it.
 - If the user asks what to do next about a plan, prefer the untested load-bearing claims.`;
 
@@ -128,7 +129,7 @@ ${context.notes?.length ? `\nPipeline notes:\n${context.notes.map((n) => `- ${n}
   try {
     const { text: raw } = await withVisitor(credential, () => prose({
       system: SYSTEM,
-      maxTokens: 1024,
+      maxTokens: 2048,
       thinkingLevel: thinkingFor(body.effort),
       turns: [
         { role: "user", content: `Here is the workspace.\n\n${workspace}` },
