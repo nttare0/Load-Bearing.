@@ -132,12 +132,15 @@ export function useConnectors({
       on: mode === "live",
       mark: markForProvider(model),
     },
+    // Lit for either real state: this device's browser storage is always in
+    // use, and "supabase" is reported only after the server reached the
+    // database. Grey only when /api/health has not answered yet.
     {
       id: "supabase",
-      label: localStore ? "Storage" : titleCase(storage!),
+      label: !storage ? "Storage" : localStore ? "Browser storage" : titleCase(storage),
       role: "storage",
-      detail: localStore ? "this device" : (storage ?? "not checked"),
-      on: !localStore,
+      detail: !storage ? "not checked" : localStore ? "this device" : "connected",
+      on: Boolean(storage),
       mark: markForProvider(storage),
     },
   ];
