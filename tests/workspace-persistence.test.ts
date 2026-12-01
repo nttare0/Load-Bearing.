@@ -287,3 +287,48 @@ test("workspace exports never contain the saved model credential", () => {
   });
   assert.equal(text.includes("sk-test-SECRET"), false);
 });
+
+test("a message keeps optional file metadata that survives a reload", () => {
+  const workspace = createWorkspace("With files");
+  const withFiles = {
+    ...workspace,
+    messages: [
+      {
+        id: "m-files",
+        role: "user" as const,
+        text: "Read this plan",
+        at: "2026-11-10T12:00:00.000Z",
+        files: [
+          { name: "plan.pdf", size: 2048, pages: 4 },
+          { name: "notes.txt", size: 90, pages: null },
+        ],
+      },
+    ],
+  };
+  const raw = JSON.stringify([withFiles]);
+
+  const result = withLocalStorage(storageReturning(raw), () => readWorkspacesResult());
+  assert.equal(result.kind, "ok");
+  assert.deepEqual(result.kind === "ok" ? result.workspaces[0].messages[0].files : null, withFiles.messages[0].files);
+});
+
+test("a message with malformed file metadata is rejected, not silently dropped", () => {
+  const workspace = createWorkspace("Bad files");
+  const bad = {
+    ...workspace,
+    messages: [
+      {
+        id: "m-bad",
+        role: "user",
+        text: "x",
+        at: "2026-11-10T12:00:00.000Z",
+        files: [{ name: "plan.pdf", size: 10, pages: 2.5 }],
+      },
+    ],
+  };
+  const raw = JSON.stringify([bad]);
+  assert.deepEqual(
+    withLocalStorage(storageReturning(raw), () => readWorkspacesResult()),
+    { kind: "invalid", raw },
+  );
+});

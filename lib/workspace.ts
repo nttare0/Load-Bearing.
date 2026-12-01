@@ -16,6 +16,18 @@ import type { Folder, Resource } from "./resources";
 
 export type MessageRole = "user" | "assistant";
 
+/**
+ * A file the person attached to a turn. Only what is known about it is kept:
+ * its name, its size, and its page count when the reader could count pages.
+ * The file itself is never stored, so there is nothing to encrypt or export
+ * beyond the text that already went into the message.
+ */
+export type MessageFile = {
+  name: string;
+  size: number;
+  pages: number | null;
+};
+
 /** One turn of research. The report a turn produced is referenced, not copied. */
 export type Message = {
   id: string;
@@ -38,6 +50,8 @@ export type Message = {
    * is running.
    */
   passes?: { stage: string; ms: number }[];
+  /** Files attached to this turn, as metadata only. */
+  files?: MessageFile[];
   /** Naming what this turn looked at, so a thread is auditable. */
   lookedAt?: { analyses: number; claims: number; tested: number };
   /**
@@ -339,6 +353,15 @@ function isMessageReasoning(value: unknown): value is MessageReasoning {
     (value.ms === undefined || isFiniteNumber(value.ms));
 }
 
+function isMessageFile(value: unknown): value is MessageFile {
+  return isObject(value) &&
+    typeof value.name === "string" &&
+    value.name.length <= 300 &&
+    isFiniteNumber(value.size) &&
+    value.size >= 0 &&
+    (value.pages === null || (isFiniteNumber(value.pages) && Number.isInteger(value.pages) && value.pages > 0));
+}
+
 function isMessage(value: unknown): value is Message {
   return isObject(value) &&
     typeof value.id === "string" &&
@@ -350,6 +373,7 @@ function isMessage(value: unknown): value is Message {
     (value.basis === undefined || value.basis === "workspace" || value.basis === "general") &&
     (value.passes === undefined || isArrayOf(value.passes, isMessagePass)) &&
     (value.lookedAt === undefined || isMessageLookedAt(value.lookedAt)) &&
+    (value.files === undefined || isArrayOf(value.files, isMessageFile)) &&
     (value.reasoning === undefined || isArrayOf(value.reasoning, isMessageReasoning));
 }
 

@@ -27,7 +27,8 @@ export interface AttachedFile {
   name: string;
   /** In bytes. */
   size: number;
-  pages: number;
+  /** Page count, when the file has one. Left out, the card shows no page strip or page labels. */
+  pages?: number;
 }
 
 /** A run of text, or a citation to a page (1-based). */
@@ -161,7 +162,8 @@ export default function AIAttachment({
   const driven = status !== undefined;
   const isDemo = !driven && answer === undefined;
   const reduce = useReducedMotion();
-  const playback = usePlayback(file.pages, uploadMs, pageMs, !driven);
+  const pageCount = file.pages ?? 0;
+  const playback = usePlayback(pageCount, uploadMs, pageMs, !driven);
   const drivenUpload = useUploadValue(uploadedProp);
   const phase = status ?? playback.phase;
   const uploaded = driven ? drivenUpload : playback.uploaded;
@@ -255,12 +257,13 @@ export default function AIAttachment({
                   </motion.span>
                 </AnimatePresence>
                 <span className="ml-auto shrink-0 font-mono text-[11px] text-zinc-400 tabular-nums dark:text-zinc-500">
-                  {bandCount(phase, read, file.pages, secondsTaken)}
+                  {bandCount(phase, read, pageCount, secondsTaken)}
                 </span>
               </div>
 
+              {pageCount > 0 && (
               <div className="grid grid-cols-12 gap-1 rounded-[18px] bg-white p-3 shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-black/[0.06] sm:gap-1.5 dark:bg-zinc-900 dark:ring-white/[0.08]">
-                {Array.from({ length: file.pages }, (_, i) => (
+                {Array.from({ length: pageCount }, (_, i) => (
                   <Page
                     index={i}
                     // biome-ignore lint/suspicious/noArrayIndexKey: pages are a fixed, ordered list
@@ -272,6 +275,7 @@ export default function AIAttachment({
                   />
                 ))}
               </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -311,7 +315,7 @@ export default function AIAttachment({
 
 const bandLabel = (phase: Phase, file: AttachedFile, error?: string) => {
   if (phase === "done") {
-    return `Read ${file.pages} pages`;
+    return file.pages ? `Read ${file.pages} pages` : `Read ${file.name}`;
   }
   if (phase === "error") {
     return error ?? `Couldn't read ${file.name}`;
@@ -328,6 +332,8 @@ const bandCount = (
   if (phase === "done") {
     return seconds === undefined ? "" : `${seconds.toFixed(1)}s`;
   }
+  // Without a page count there is no "n / total" to show.
+  if (pages === 0) return "";
   if (phase === "error") {
     return `${read} / ${pages}`;
   }
@@ -373,7 +379,7 @@ function FileChip({
           {uploading ? (
             <motion.span>{sent}</motion.span>
           ) : (
-            `${file.pages} pages · ${mb(file.size)}`
+            file.pages ? `${file.pages} pages · ${mb(file.size)}` : mb(file.size)
           )}
         </span>
       </span>
