@@ -1,120 +1,84 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import {
-  AudioWaveform,
-  Blocks,
-  Calendar,
-  Command,
-  Home,
-  Inbox,
-  MessageCircleQuestion,
-  Search,
-  Settings2,
-  Sparkles,
-  Trash2,
-} from "lucide-react"
+import type { ReactNode } from "react";
+import { FileText, Plus, Scale, Settings2 } from "lucide-react";
 
-import { NavMain } from "@/components/nav-main"
-import { NavSecondary } from "@/components/nav-secondary"
-import { TeamSwitcher } from "@/components/team-switcher"
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
   SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
   SidebarRail,
-} from "@/components/ui/sidebar"
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
 
-// This is sample data.
-const data = {
-  teams: [
-    {
-      name: "Acme Inc",
-      logo: Command,
-      plan: "Enterprise",
-    },
-    {
-      name: "Acme Corp.",
-      logo: AudioWaveform,
-      plan: "Startup",
-    },
-    {
-      name: "Evil Corp.",
-      logo: Command,
-      plan: "Free",
-    },
-  ],
-  navMain: [
-    {
-      title: "Search",
-      url: "#",
-      icon: Search,
-    },
-    {
-      title: "Ask AI",
-      url: "#",
-      icon: Sparkles,
-    },
-    {
-      title: "Home",
-      url: "#",
-      icon: Home,
-      isActive: true,
-    },
-    {
-      title: "Inbox",
-      url: "#",
-      icon: Inbox,
-      badge: "10",
-    },
-  ],
-  navSecondary: [
-    {
-      title: "Calendar",
-      url: "#",
-      icon: Calendar,
-    },
-    {
-      title: "Settings",
-      url: "#",
-      icon: Settings2,
-    },
-    {
-      title: "Templates",
-      url: "#",
-      icon: Blocks,
-    },
-    {
-      title: "Trash",
-      url: "#",
-      icon: Trash2,
-    },
-    {
-      title: "Help",
-      url: "#",
-      icon: MessageCircleQuestion,
-    },
-  ],
-}
-
+/**
+ * The sidebar, laid out like a chat app's: the brand and collapse control at
+ * the top, a new-analysis action, the saved chats in date groups, and the
+ * settings and legal pages at the foot.
+ *
+ * Every item is backed by something in this app. The chat list is passed in
+ * (the page owns the saved sessions); the rest is fixed.
+ */
 export function AppSidebar({
   chats,
+  onCreate,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
-  /** The saved chat list. Passed in by the page; the block does not own it. */
-  chats?: React.ReactNode
+  /** The saved chat list, rendered by the page. */
+  chats?: ReactNode;
+  /** Starts a new analysis. */
+  onCreate: () => void;
 }) {
   return (
     <Sidebar className="border-r-0" {...props}>
       <SidebarHeader>
-        <TeamSwitcher teams={data.teams} />
-        <NavMain items={data.navMain} />
+        <div className="flex items-center justify-between px-2 py-1">
+          <span className="font-semibold tracking-tight text-ink">Load-Bearing</span>
+          <SidebarTrigger className="text-ink-3" />
+        </div>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton onClick={onCreate}>
+              <Plus />
+              <span>New analysis</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
+
       <SidebarContent>
-        {chats}
-        <NavSecondary items={data.navSecondary} className="mt-auto" />
+        <SidebarGroup className="p-0">
+          <SidebarGroupContent>{chats}</SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
+
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild>
+              <a href="/settings">
+                <Settings2 />
+                <span>Settings</span>
+              </a>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 px-2 pt-2 text-xs text-ink-3">
+          <a href="/terms" className="inline-flex items-center gap-1 hover:text-ink">
+            <Scale aria-hidden className="size-3" /> Terms
+          </a>
+          <a href="/privacy" className="inline-flex items-center gap-1 hover:text-ink">
+            <FileText aria-hidden className="size-3" /> Privacy
+          </a>
+        </div>
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
-  )
+  );
 }

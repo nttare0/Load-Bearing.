@@ -907,6 +907,7 @@ export default function Home() {
   return (
     <SidebarProvider open={leftOpen} onOpenChange={setChatsOpen} className="relative min-h-dvh">
       <AppSidebar
+        onCreate={create}
         chats={
           <>
             <WorkspaceRail
