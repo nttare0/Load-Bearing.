@@ -11,7 +11,8 @@ import { assignKeys } from "@/lib/diff";
 import type { ReasonStep } from "@/lib/reasoning";
 import { planForRun, previousRun, readPlans, recordRun, writePlans, type Plan } from "@/lib/plans";
 import { ThreadWorkspace } from "@/components/ThreadWorkspace";
-import { AppSidebar, SidebarControls } from "@/components/app-sidebar";
+import { AppSidebar } from "@/components/app-sidebar";
+import { SidebarControls } from "@/components/sidebar-controls";
 import { SiteFooter } from "@/components/SiteFooter";
 import { MobileBar } from "@/components/MobileBar";
 import { WorkspaceRail } from "@/components/rail/WorkspaceRail";
@@ -906,19 +907,26 @@ export default function Home() {
   return (
     <SidebarProvider open={leftOpen} onOpenChange={setChatsOpen} className="relative min-h-dvh">
       <AppSidebar
-        workspaces={workspaces.map((w) => ({
-          workspace: w,
-          title: titleOf(w),
-          reports: reportsOf(w, analyses).length,
-          messages: w.messages.length,
-        }))}
-        currentId={currentId}
-        onSelect={select}
-        onCreate={create}
-        onDelete={remove}
-        onRename={renameSession}
-        onArchive={archiveSession}
-        onRestore={restoreSession}
+        chats={
+          <>
+            <WorkspaceRail
+              workspaces={workspaces.map((w) => ({
+                workspace: w,
+                title: titleOf(w),
+                reports: reportsOf(w, analyses).length,
+                messages: w.messages.length,
+              }))}
+              currentId={currentId}
+              onSelect={select}
+              onCreate={create}
+              onDelete={remove}
+              onRename={renameSession}
+              onArchive={archiveSession}
+              onRestore={restoreSession}
+            />
+            <p className="px-3 pt-2 text-xs leading-relaxed text-ink-3">Chats are saved in this browser only.</p>
+          </>
+        }
       />
 
       <SidebarControls>
