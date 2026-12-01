@@ -20,6 +20,7 @@ import {
   FileText,
   Languages,
   Lightbulb,
+  Mic,
   Plus,
   Slash,
   X,
@@ -35,9 +36,14 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import AI_Voice from "@/components/ai-voice";
 import { Textarea } from "@/components/ui/textarea";
 import { useAutoResizeTextarea } from "@/hooks/use-auto-resize-textarea";
 import { cn } from "@/lib/utils";
+import { useVoiceInput } from "@/lib/voice-input";
+
+/** How long the send button must be held before it opens voice input. */
+const LONG_PRESS_MS = 450;
 
 export interface PromptCommand {
   id: string;
@@ -473,31 +479,80 @@ function SendButton({
   canSend,
   onSend,
   onStop,
+  onLongPress,
 }: {
   responding: boolean;
   canSend: boolean;
   onSend: () => void;
   onStop: () => void;
+  /** Held down: opens voice input. Omitted where dictation is not available. */
+  onLongPress?: () => void;
 }) {
   // One button with two faces. The faces crossfade with a little blur, so
   // Send turning into Stop reads as the same control changing state.
   const face =
     "absolute inset-0 flex items-center justify-center transition-[opacity,filter] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]";
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Set when a long press has fired, so the click that follows the release
+  // does not also send.
+  const pressedLong = useRef(false);
+  const clearPress = () => {
+    if (pressTimer.current) clearTimeout(pressTimer.current);
+    pressTimer.current = null;
+  };
+  useEffect(() => clearPress, []);
+
+  // With nothing to send, the button still works for holding: it shows a mic.
+  const holdable = Boolean(onLongPress) && !responding;
+  const showMic = holdable && !canSend;
+
   return (
     <button
-      aria-label={responding ? "Stop response" : "Send message"}
+      aria-label={
+        responding
+          ? "Stop response"
+          : showMic
+            ? "Hold to dictate"
+            : "Send message"
+      }
       className={cn(
-        "relative size-8 shrink-0 rounded-full",
+        "relative size-8 shrink-0 rounded-full select-none touch-manipulation",
         "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/60",
         "transition-[background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
         // Fills in once there is something to send, so the button says
         // "ready" before it is pressed. Stop keeps the same fill.
         responding || canSend
           ? "bg-black text-white hover:bg-black/80 dark:bg-white dark:text-black dark:hover:bg-white/85"
-          : "bg-black/5 text-black/30 dark:bg-white/10 dark:text-white/30"
+          : showMic
+            ? "bg-black/5 text-black/60 hover:bg-black/10 dark:bg-white/10 dark:text-white/60 dark:hover:bg-white/15"
+            : "bg-black/5 text-black/30 dark:bg-white/10 dark:text-white/30"
       )}
-      disabled={!(responding || canSend)}
-      onClick={responding ? onStop : onSend}
+      disabled={!(responding || canSend || holdable)}
+      onClick={() => {
+        if (pressedLong.current) {
+          pressedLong.current = false;
+          return;
+        }
+        if (responding) onStop();
+        else onSend();
+      }}
+      onContextMenu={(event) => {
+        // A long press on touch opens the menu otherwise.
+        if (onLongPress) event.preventDefault();
+      }}
+      onPointerCancel={clearPress}
+      onPointerDown={(event) => {
+        if (!holdable || event.button !== 0) return;
+        pressedLong.current = false;
+        clearPress();
+        pressTimer.current = setTimeout(() => {
+          pressedLong.current = true;
+          pressTimer.current = null;
+          onLongPress?.();
+        }, LONG_PRESS_MS);
+      }}
+      onPointerLeave={clearPress}
+      onPointerUp={clearPress}
       type="button"
     >
       <span
@@ -507,7 +562,11 @@ function SendButton({
           responding ? "opacity-0 blur-[2px]" : "opacity-100 blur-0"
         )}
       >
-        <ArrowUp className="size-4" strokeWidth={2.25} />
+        {showMic ? (
+          <Mic className="size-4" strokeWidth={2.25} />
+        ) : (
+          <ArrowUp className="size-4" strokeWidth={2.25} />
+        )}
       </span>
       <span
         aria-hidden="true"
@@ -784,6 +843,32 @@ export default function AI_Prompt({
   className,
 }: AIPromptProps) {
   const [innerValue, setInnerValue] = useState("");
+  const voice = useVoiceInput();
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const voiceAvailable = voice.supported;
+  const openVoice = () => {
+    if (!voiceAvailable || responding || busy) return;
+    voice.clear();
+    setVoiceOpen(true);
+  };
+  const closeVoice = () => {
+    voice.stop();
+    voice.clear();
+    setVoiceOpen(false);
+    textareaRef.current?.focus();
+  };
+  /** Puts what was heard into the box. The user still presses send. */
+  const useTranscript = () => {
+    const heard = voice.transcript();
+    const typed = value.trim();
+    if (heard) setValue(typed ? `${typed} ${heard}` : heard);
+    voice.clear();
+    setVoiceOpen(false);
+    requestAnimationFrame(() => {
+      adjustHeight();
+      textareaRef.current?.focus();
+    });
+  };
   const value = controlledValue ?? innerValue;
   const setValue = (next: string) => {
     if (controlledValue === undefined) {
@@ -1042,6 +1127,37 @@ export default function AI_Prompt({
             addFiles(e.dataTransfer.files);
           }}
         >
+          {voiceOpen && (
+            <div className="relative flex flex-col items-center px-3 pt-3 pb-1">
+              <button
+                aria-label="Close voice input"
+                className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-full text-black/50 transition-colors duration-150 hover:bg-black/5 hover:text-black focus-visible:ring-2 focus-visible:ring-blue-500/60 focus-visible:outline-hidden dark:text-white/50 dark:hover:bg-white/5 dark:hover:text-white"
+                onClick={closeVoice}
+                type="button"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+              <AI_Voice
+                demo={false}
+                level={voice.level}
+                onDiscard={() => {
+                  voice.clear();
+                  setVoiceOpen(false);
+                }}
+                onListeningChange={(on) => {
+                  if (on) void voice.start();
+                  else voice.stop();
+                }}
+                onSend={useTranscript}
+              />
+              {voice.error && (
+                <p className="pb-2 text-center text-[12px] text-rose-600 dark:text-rose-400" role="alert">
+                  {voice.error}
+                </p>
+              )}
+            </div>
+          )}
+
           <AnimatePresence initial={false}>
             {hasTray && (
               <motion.div
@@ -1173,6 +1289,7 @@ export default function AI_Prompt({
             <div className="flex-1" />
             <SendButton
               canSend={canSend}
+              onLongPress={voiceAvailable ? openVoice : undefined}
               onSend={submit}
               onStop={stop}
               responding={responding || busy}
