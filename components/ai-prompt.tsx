@@ -97,6 +97,18 @@ interface AIPromptProps {
   onStop?: () => void;
   /** Called with the files picked, dropped or pasted into the prompt. */
   onAttach?: (files: FileList | File[]) => void;
+  /** Controlled text. Omit to let the box keep its own. */
+  value?: string;
+  onValueChange?: (value: string) => void;
+  /** Controlled effort label. Omit to let the box keep its own. */
+  effort?: string;
+  onEffortChange?: (effort: string) => void;
+  /** Text pushed in from outside; it replaces the box each time it changes. */
+  draft?: string;
+  /** While true the box shows Stop and cannot send. */
+  busy?: boolean;
+  /** Hide the model menu, for a box with only one model. */
+  showModel?: boolean;
   className?: string;
 }
 
@@ -159,6 +171,9 @@ const EFFORT_HINTS: Record<string, string> = {
   Medium: "Thinks briefly first",
   High: "Thinks longer on hard problems",
   Max: "No limit on thinking",
+  Quick: "Low thinking, fastest",
+  Think: "Medium thinking, balanced",
+  Deep: "High thinking, slowest",
 };
 
 const effortsOf = (model: PromptModel | undefined) => model?.efforts ?? [];
@@ -759,9 +774,30 @@ export default function AI_Prompt({
   onStop,
   onAttach,
   commands = DEFAULT_COMMANDS,
+  value: controlledValue,
+  onValueChange,
+  effort: controlledEffort,
+  onEffortChange,
+  draft,
+  busy = false,
+  showModel = true,
   className,
 }: AIPromptProps) {
-  const [value, setValue] = useState("");
+  const [innerValue, setInnerValue] = useState("");
+  const value = controlledValue ?? innerValue;
+  const setValue = (next: string) => {
+    if (controlledValue === undefined) {
+      setInnerValue(next);
+    }
+    onValueChange?.(next);
+  };
+  useEffect(() => {
+    if (draft) {
+      setValue(draft);
+    }
+    // Only a new draft refills the box; typing must not re-run this.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  }, [draft]);
   const [command, setCommand] = useState<PromptCommand | null>(null);
   const [menuIndex, setMenuIndex] = useState(0);
   const [menuDismissed, setMenuDismissed] = useState(false);
@@ -784,7 +820,16 @@ export default function AI_Prompt({
       : (models[0]?.name ?? defaultModel)
   );
   const currentModel = models.find((m) => m.name === selectedModel);
-  const [effort, setEffort] = useState(() => startEffort(currentModel));
+  const [innerEffort, setInnerEffort] = useState(() => startEffort(currentModel));
+  const effort = controlledEffort ?? innerEffort;
+  const setEffort = (next: string | null) => {
+    if (controlledEffort === undefined) {
+      setInnerEffort(next);
+    }
+    if (next) {
+      onEffortChange?.(next);
+    }
+  };
   const textareaId = useId();
   const shouldReduceMotion = useReducedMotion();
 
@@ -837,7 +882,7 @@ export default function AI_Prompt({
 
   // A dropped screenshot with no text is still a message.
   const canSend =
-    (value.trim().length > 0 || attachments.length > 0) && !responding;
+    (value.trim().length > 0 || attachments.length > 0) && !responding && !busy;
 
   const submit = async () => {
     if (!canSend) {
@@ -1080,7 +1125,7 @@ export default function AI_Prompt({
               }
             }}
             placeholder={
-              responding ? "Replying… Esc to stop, or keep typing" : placeholder
+              responding || busy ? "Replying… Esc to stop, or keep typing" : placeholder
             }
             ref={textareaRef}
             value={value}
@@ -1111,11 +1156,13 @@ export default function AI_Prompt({
               />
               <Plus aria-hidden="true" className="size-4" />
             </label>
-            <ModelMenu
-              models={models}
-              onSelect={pickModel}
-              selected={selectedModel}
-            />
+            {showModel && (
+              <ModelMenu
+                models={models}
+                onSelect={pickModel}
+                selected={selectedModel}
+              />
+            )}
             {efforts.length > 0 && effort && (
               <EffortMenu
                 efforts={efforts}
@@ -1128,7 +1175,7 @@ export default function AI_Prompt({
               canSend={canSend}
               onSend={submit}
               onStop={stop}
-              responding={responding}
+              responding={responding || busy}
             />
           </div>
 
