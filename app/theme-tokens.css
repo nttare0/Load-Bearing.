@@ -1,10 +1,18 @@
 /* Type: IBM Plex — the same family and files tiny office uses (SIL Open Font License, licence in
-   public/fonts/LICENSE.txt). Nothing is fetched from another host. Two weights, 400 and 600. */
+   public/fonts/LICENSE.txt). Nothing is fetched from another host. Sans has three weights (400, 500, 600) and the
+   others two (400, 600). */
 @layer tokens {
   @font-face {
     font-family: "IBM Plex Sans";
     src: url("/fonts/IBMPlexSans-Regular.woff2") format("woff2");
     font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "IBM Plex Sans";
+    src: url("/fonts/IBMPlexSans-Medium.woff2") format("woff2");
+    font-weight: 500;
     font-style: normal;
     font-display: swap;
   }

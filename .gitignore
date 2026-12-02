@@ -20,3 +20,8 @@ next-env.d.ts
 agent/
 .agents/
 .claude/
+
+# Source photographs downloaded for the blog covers. The cropped, optimised
+# versions are committed under public/images/blog; the originals are large and
+# are only needed to re-run `npm run images`.
+image-search/

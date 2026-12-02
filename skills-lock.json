@@ -71,6 +71,13 @@
       "skillPath": "skills/deprecation-and-migration/SKILL.md",
       "computedHash": "0f86b1fd18c377eb69fd1991046d49f0a848bd32f7318d1399020b79a6391cec"
     },
+    "diagram-design": {
+      "source": "cathrynlavery/diagram-design",
+      "commit": "8a6398c954b61fd98e0a7cfbd4f384ec10e1b7d6",
+      "sourceType": "github",
+      "skillPath": "skills/diagram-design/SKILL.md",
+      "computedHash": "45fd5074301f4caaf500049f00da7e6e5fa7cdacda106e823ada264b7c44f3a5"
+    },
     "documentation-and-adrs": {
       "source": "addyosmani/agent-skills",
       "commit": "8c99fa36d90068c82d547f7c12a9d67a3e95f4ee",
@@ -99,12 +106,40 @@
       "skillPath": "skills/git-workflow-and-versioning/SKILL.md",
       "computedHash": "860b88bf82d823eaed15b9b9fa9ce4273f94c7bdcf3aeaa3e6649eb578763d4b"
     },
+    "graphify": {
+      "source": "Graphify-Labs/graphify",
+      "commit": "d249de367088771edfe9acbc9613583899cafc89",
+      "sourceType": "github",
+      "skillPath": "skills/graphify/SKILL.md",
+      "computedHash": "e502e7d18e2d38a541ff93d21f7d5803224c8223fdcde10a51abc76e86b265ff"
+    },
+    "hallmark": {
+      "source": "Nutlope/hallmark",
+      "commit": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
+      "sourceType": "github",
+      "skillPath": "skills/hallmark/SKILL.md",
+      "computedHash": "e5d4ee5cf0af2dcc81a23ef49b587fbfd71236ff9f9df9da12d3bf347e26e572"
+    },
+    "humanizer": {
+      "source": "blader/humanizer",
+      "commit": "a32f24407364c74c812b43c15926d638bee1e072",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "6da5d71e32eb66770b4c1ebe38b7e5c271bfca6290c9248aeb8449a84dbfe914"
+    },
     "idea-refine": {
       "source": "addyosmani/agent-skills",
       "commit": "8c99fa36d90068c82d547f7c12a9d67a3e95f4ee",
       "sourceType": "github",
       "skillPath": "skills/idea-refine/SKILL.md",
       "computedHash": "f93acea3b4a197e2fda976bc9b7aa1aafedfd819fe190c7b33e70eaf745820fb"
+    },
+    "impeccable": {
+      "source": "pbakaus/impeccable",
+      "commit": "9aa25c2e400c39d5644d4d17d9323de450141de1",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "computedHash": "ace556dd361b08bae4a5e363bb83a91d51b0b258d9b278384a9382d85c1aa411"
     },
     "incremental-implementation": {
       "source": "addyosmani/agent-skills",
@@ -119,6 +154,13 @@
       "sourceType": "github",
       "skillPath": "skills/interview-me/SKILL.md",
       "computedHash": "68615337944c1d56cd9db6b934e247ff1d67600dd9db3d41cc9bf7236b9d986c"
+    },
+    "last30days": {
+      "source": "mvanhorn/last30days-skill",
+      "commit": "d82c139d808e7bf707c77253cc3b90a040f3764a",
+      "sourceType": "github",
+      "skillPath": "skills/last30days/SKILL.md",
+      "computedHash": "eea26c6821ec9b1e4450fbd295282cf84ecf1232b6ae39c7daada184a6e76c45"
     },
     "observability-and-instrumentation": {
       "source": "addyosmani/agent-skills",
@@ -140,6 +182,62 @@
       "sourceType": "github",
       "skillPath": "skills/planning-and-task-breakdown/SKILL.md",
       "computedHash": "e4ef8d478d672103693af0cab5a97a1914f776099ef0756c2a093d9ae061f024"
+    },
+    "ponytail": {
+      "source": "DietrichGebert/ponytail",
+      "commit": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "sourceType": "github",
+      "skillPath": "skills/ponytail/SKILL.md",
+      "computedHash": "56d72677aca02689ac89bd48734e8c19b40ab86716d1257eaf5f1238b43cda6b"
+    },
+    "ponytail-audit": {
+      "source": "DietrichGebert/ponytail",
+      "commit": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "sourceType": "github",
+      "skillPath": "skills/ponytail-audit/SKILL.md",
+      "computedHash": "20dca08a5d047285c61702d496317eb84f501bbd573a45f3c8f93fdb3cecde4c"
+    },
+    "ponytail-debt": {
+      "source": "DietrichGebert/ponytail",
+      "commit": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "sourceType": "github",
+      "skillPath": "skills/ponytail-debt/SKILL.md",
+      "computedHash": "6bcafbbd5d7ab3c09fbe1b040c2c8f3d0aae3c7e6e24339be253af354ab5cacd"
+    },
+    "ponytail-gain": {
+      "source": "DietrichGebert/ponytail",
+      "commit": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "sourceType": "github",
+      "skillPath": "skills/ponytail-gain/SKILL.md",
+      "computedHash": "8dc7d5a5314e0720ff2e2b740486314b4607765181ede820f6b7e86a3d5fd814"
+    },
+    "ponytail-help": {
+      "source": "DietrichGebert/ponytail",
+      "commit": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "sourceType": "github",
+      "skillPath": "skills/ponytail-help/SKILL.md",
+      "computedHash": "decfe28950443ddc04cf06badab1ebe325d149bc7dccdd3ce43ff8be27d92103"
+    },
+    "ponytail-review": {
+      "source": "DietrichGebert/ponytail",
+      "commit": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "sourceType": "github",
+      "skillPath": "skills/ponytail-review/SKILL.md",
+      "computedHash": "fe7b781db99ce79d931cdc798b3fbccd84b82538de4a3fc5f6d9d466946d1458"
+    },
+    "reverse-engineer-anything": {
+      "source": "morluto/rea",
+      "commit": "75474075c46a7b6d9529265eb4ed5986fd796825",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/reverse-engineer-anything/SKILL.md",
+      "computedHash": "024c94d598b8d02906324adb7b3ab58653776fae910543217700707fd714e0e4"
+    },
+    "scrapling-official": {
+      "source": "D4Vinci/Scrapling",
+      "commit": "0812bf13ba0461d3fc814f964ff7bc87e7e77f99",
+      "sourceType": "github",
+      "skillPath": "agent-skill/Scrapling-Skill/SKILL.md",
+      "computedHash": "3fcbb0d4919ec8d4666688bd22545cdf8f24ea74e510fa50bf44f0cbbd1a31c6"
     },
     "security-and-hardening": {
       "source": "addyosmani/agent-skills",
@@ -168,6 +266,13 @@
       "sourceType": "github",
       "skillPath": "skills/spec-driven-development/SKILL.md",
       "computedHash": "e560111a2823150a1be6d5a264cd3449dbdb9c67de011eea29204b4dee438e58"
+    },
+    "taste": {
+      "source": "senlindesign/taste-skill",
+      "commit": "6dce223f2f5665d3636ca9a44ec3a7aa1322a9b8",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "15a7b9f6502ebcc7ff8515cd4f919df373614b260e94dce64e3ab64a0a5b0cad"
     },
     "test-driven-development": {
       "source": "addyosmani/agent-skills",

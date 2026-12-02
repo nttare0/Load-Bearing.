@@ -24,8 +24,30 @@ export const SITE_URL = (() => {
 })();
 
 /** The site's name, used as the metadata title suffix. */
-export const SITE_NAME = "Load-Bearing";
+export const SITE_NAME = "Arena";
 
 /** One sentence, used as the fallback description everywhere. */
 export const SITE_DESCRIPTION =
-  "Paste a plan, idea, or argument. Load-Bearing pulls out the claims the whole thing rests on, ranks them by how much collapses if they are wrong, and shows the cheapest way to test each one.";
+  "Compare frontier AI models side by side, vote on the answers, and explore community-driven leaderboards for chat, code, image, video and agents.";
+
+/** The line the hero and the share card use. */
+export const SITE_TAGLINE = "The frontier, compared.";
+
+/**
+ * Whether search engines may index this deployment. A clone of somebody else's
+ * site is usually better kept out of the index; flip this to `false` (or set
+ * `NEXT_PUBLIC_INDEXABLE=0`) and every page emits `noindex`.
+ */
+export const INDEXABLE = process.env.NEXT_PUBLIC_INDEXABLE !== "0";
+
+/**
+ * A real support address belongs here before launch. While it is unset the
+ * footer shows a clearly marked placeholder rather than an invented address.
+ */
+export const CONTACT_EMAIL: string | null = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || null;
+
+/** The site this clone mirrors, linked as the source for every captured figure. */
+export const SOURCE_URL = "https://arena.ai";
+
+/** The date the leaderboard and blog snapshots were captured. */
+export const SNAPSHOT_DATE = "2026-12-02";

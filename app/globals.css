@@ -1,236 +1,92 @@
 @import "tailwindcss";
 @import "./theme-tokens.css";
 
+/*
+ * `dark:` utilities only apply under a `.dark` class. This site ships one light
+ * theme, so the class is never set and the `dark:` classes in the vendored
+ * shadcn components stay inert whatever the operating system prefers.
+ */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================================
-   Load-Bearing in tiny office's clothes.
+   Arena clone — visual system
 
-   The visual system is taken from tiny office (github.com/nttare0/tiny-office):
-   IBM Plex Sans for interface, Plex Serif for the wordmark, Plex Mono for keys
-   and figures; a near-white page with pure-white cards, a single hairline
-   border, one accent (indigo) and two quiet greys; 8px radii, one soft shadow;
-   colour only where it carries meaning — the same discipline tiny office uses
-   for its paper tokens.
+   A warm off-white canvas, near-black ink, one hairline, and a single yellow
+   used only where it carries meaning (the snapshot badge, the active tab, the
+   highlight behind a figure). Black primary buttons, white outlined secondary
+   buttons. IBM Plex Sans for the interface, Plex Serif for display type and
+   the wordmark, Plex Mono for figures.
 
-   Tiny office's own token names (--to-bg, --to-surface, --to-ink...) are
-   declared here too, so its conventions read straight across. shadcn/ui's
-   component contract (--background, --card, --primary, --border, --radius...)
-   points at those same values, which is why the vendored components in
-   components/ui need no changes at all.
+   The shadcn/ui contract (--background, --primary, --border, --radius ...) and
+   the sidebar contract (--sidebar*) both point at these values, so the vendored
+   components in components/ui need no changes.
    ========================================================================= */
 
 :root {
-  /* --- tiny office tokens --- */
-  --to-font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --to-font-serif: "IBM Plex Serif", "Iowan Old Style", Georgia, "Noto Serif", serif;
-  --to-font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  --to-font-system: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-display: "IBM Plex Serif", "Iowan Old Style", Georgia, "Noto Serif", serif;
+  --font-mono-face: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
-  /* Flat white, one surface: the page has no tint of its own and cards have no
-     fill — everything is separated by hairlines. --to-bg is kept as the name
-     the rest of the sheet uses. */
-  --to-bg: hsl(0 0% 100%);
-  --to-surface: hsl(0 0% 100%);
-  --to-surface-2: hsl(240 4.8% 95.9%);
-  --to-border: hsl(240 4.9% 83.9%);
-  --to-border-strong: hsl(240 4.9% 46%);
-  --to-ink: hsl(240 5.9% 10%);
-  --to-ink-2: hsl(240 5.3% 26.1%);
-  --to-ink-3: hsl(240 5.2% 33.9%);
-  --to-accent: hsl(243.4 75.4% 58.6%);
-  --to-accent-soft: hsl(226.5 100% 93.9%);
-  --to-on-accent: hsl(0 0% 100%);
-  --to-danger: hsl(0 72.2% 50.6%);
-  --to-success: hsl(142.1 76.2% 28%);
-  --to-warning: hsl(32.1 94.6% 33%);
-  --to-placeholder: var(--to-ink-3);
+  /* --- palette --- */
+  --canvas: hsl(43 30% 95.5%); /* #f7f5f0 */
+  --surface: hsl(0 0% 100%);
+  --surface-2: hsl(43 24% 91.5%);
+  --ink: hsl(40 3% 8%);
+  --ink-2: hsl(40 4% 22%);
+  --ink-3: hsl(43 4% 40%); /* 5.1:1 on the canvas */
+  --line: hsl(42 18% 86%);
+  --line-strong: hsl(42 12% 70%);
+  --highlight: hsl(46 91% 53%); /* #f5c518 */
+  --highlight-soft: hsl(48 92% 88%);
+  --on-highlight: hsl(40 3% 8%);
+  --danger: hsl(0 65% 40%);
+  --danger-soft: hsl(0 80% 96%);
+  --positive: hsl(152 45% 27%);
+  --positive-soft: hsl(152 40% 94%);
 
-  --to-radius: 0.5rem;
-  --to-radius-sm: 0.375rem;
-  --to-radius-pill: 999rem;
-  /* No shadows: a card is a hairline. Kept as tokens so nothing breaks if a
-     placement needs one later. */
-  --to-shadow: none;
-  --to-shadow-pop: none;
+  --radius: 0.625rem;
+  --radius-sm: 0.375rem;
+  --radius-pill: 999rem;
+  --header-h: 3.75rem;
 
-  --to-max-w: 67.5rem;
-  --to-gutter: 1rem;
-  --to-touch: 2.75rem;
-  /* The header's height, as tiny office reckons it: three and a half of the
-     nav's font size. */
-  --to-nav-font: 1rem;
-  --to-header-h: calc(3.5 * var(--to-nav-font));
-  --to-line: 1.5;
-  --to-line-label: 1.25;
+  /* --- shadcn/ui contract --- */
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: var(--surface);
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--ink-2);
+  --muted: var(--surface-2);
+  --muted-foreground: var(--ink-3);
+  --accent: var(--highlight-soft);
+  --accent-foreground: var(--ink);
+  --destructive: var(--danger);
+  --destructive-foreground: var(--surface);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--ink);
 
-  /* --- Load-Bearing's three bands, expressed in tiny office's palette ---
-     The bands are a measurement, so they get colour; everything else in the
-     interface does not. Values sit beside the accent so the page has one
-     temperature, and each is legible on --to-surface (>= 4.5:1). */
-  --lb-load: hsl(0 62% 44%);
-  --lb-load-soft: hsl(0 80% 96%);
-  --lb-structural: hsl(32 82% 34%);
-  --lb-structural-soft: hsl(36 90% 95%);
-  --lb-light: hsl(163 58% 27%);
-  --lb-light-soft: hsl(160 55% 95%);
+  /* --- sidebar contract --- */
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--ink-2);
+  --sidebar-primary: var(--ink);
+  --sidebar-primary-foreground: var(--surface);
+  --sidebar-accent: var(--canvas);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--ink);
 
-  /* --- charts: the Bklit UI contract, pointed at the band palette ---
-     Bklit's charts read a fixed set of --chart-* variables. Rather than
-     inventing a second palette, each one is mapped to a token that already
-     means something here: the bars carry the three bands, the grid is the
-     page's own hairline, and the tooltip is the popover. */
-  --chart-background: transparent;
-  --chart-foreground: var(--to-ink);
-  --chart-foreground-muted: var(--to-ink-3);
-  --chart-label: var(--to-ink-3);
-  --chart-grid: var(--to-border);
-  --chart-crosshair: var(--to-ink-3);
-  --chart-1: var(--lb-load);
-  --chart-2: var(--lb-structural);
-  --chart-3: var(--lb-light);
-  --chart-4: var(--to-ink-3);
-  --chart-5: var(--to-ink);
-  --chart-positive: var(--lb-light);
-  --chart-negative: var(--lb-load);
-  --chart-line-primary: var(--to-accent);
-  --chart-line-secondary: var(--to-ink-3);
-  --chart-tooltip-background: var(--to-bg);
-  --chart-tooltip-foreground: var(--to-ink);
-  --chart-tooltip-muted: var(--to-ink-3);
-  --chart-indicator-color: var(--to-ink);
-  --chart-indicator-secondary-color: var(--to-border);
-  --chart-marker-background: var(--to-bg);
-  --chart-marker-border: var(--to-border);
-  --chart-marker-foreground: var(--to-ink);
-  --chart-marker-badge-background: var(--to-ink);
-  --chart-marker-badge-foreground: var(--to-bg);
-  --chart-segment-background: transparent;
-  --chart-segment-line: var(--to-border);
-  --chart-brush-border: var(--to-border);
-  --chart-scale-mix: var(--to-bg);
-  --chart-scale-01: var(--to-border);
-  --chart-scale-02: var(--lp-scale-2, var(--lb-structural-soft));
-  --chart-scale-03: var(--lb-structural);
-  --chart-scale-04: var(--lb-structural);
-  --chart-scale-05: var(--lb-load);
-  --chart-scale-pattern-color: var(--to-bg);
-
-  /* Status: the four labels a claim can wear. */
-  --lb-fact: hsl(152 45% 27%);
-  --lb-fact-soft: hsl(152 40% 94%);
-  --lb-guess: hsl(32 82% 32%);
-  --lb-guess-soft: hsl(38 90% 94%);
-  --lb-unverified: var(--to-ink-3);
-  --lb-unverified-soft: hsl(240 6% 93%);
-  --lb-contradicted: hsl(0 62% 42%);
-  --lb-contradicted-soft: hsl(0 76% 96%);
-
-  /* --- shadcn/ui contract, pointed at tiny office's values --- */
-  --background: var(--to-bg);
-  --foreground: var(--to-ink);
-  --card: var(--to-surface);
-  --card-foreground: var(--to-ink);
-  --popover: var(--to-surface);
-  --popover-foreground: var(--to-ink);
-  /* tiny office's primary button is the accent with white words; secondary
-     actions are the plain surface button. Those are shadcn's default and
-     outline variants respectively. */
-  --primary: var(--to-accent);
-  --primary-foreground: var(--to-on-accent);
-  --secondary: var(--to-surface-2);
-  --secondary-foreground: var(--to-ink-2);
-  --muted: var(--to-surface-2);
-  --muted-foreground: var(--to-ink-3);
-  --accent: var(--to-accent-soft);
-  --accent-foreground: var(--to-ink);
-  --destructive: var(--to-danger);
-  --destructive-foreground: var(--to-surface);
-  --border: var(--to-border);
-  --input: var(--to-border);
-  --ring: var(--to-accent);
-  --radius: var(--to-radius);
-}
-
-.dark {
-  /* tiny office's dark theme, same ratios: page darker than panels, visible
-     edges, a lighter accent with dark words on it. */
-  --to-bg: hsl(240 6% 8%);
-  --to-surface: hsl(240 5.1% 15%);
-  --to-surface-2: hsl(240 5.7% 18.2%);
-  --to-border: hsl(240 5.3% 36%);
-  --to-border-strong: hsl(240 5% 52%);
-  --to-ink: hsl(240 9.1% 91.8%);
-  --to-ink-2: hsl(240 7.3% 84%);
-  --to-ink-3: hsl(240 5.6% 73%);
-  --to-accent: hsl(229.4 100% 78.3%);
-  --to-accent-soft: hsl(243.5 40.8% 27%);
-  --to-on-accent: hsl(240 5.9% 11%);
-  --to-danger: hsl(0 98.6% 67.9%);
-  --to-success: hsl(141.6 72.4% 55.2%);
-  --to-warning: hsl(43.3 100% 53.4%);
-  --to-shadow: none;
-  --to-shadow-pop: none;
-
-  --lb-load: hsl(0 84% 72%);
-  --lb-load-soft: hsl(0 40% 18%);
-  --lb-structural: hsl(38 92% 66%);
-  --lb-structural-soft: hsl(32 40% 17%);
-  --lb-light: hsl(158 52% 62%);
-  --lb-light-soft: hsl(160 30% 16%);
-  --lb-fact: hsl(152 45% 62%);
-  --lb-fact-soft: hsl(152 30% 16%);
-  --lb-guess: hsl(38 92% 66%);
-  --lb-guess-soft: hsl(32 35% 17%);
-  /* Charts in dark mode read the dark band palette; only the values that do
-     not follow a band (grid, tooltip surface) need restating. */
-  --chart-background: transparent;
-  --chart-foreground: var(--to-ink);
-  --chart-foreground-muted: var(--to-ink-3);
-  --chart-label: var(--to-ink-3);
-  --chart-grid: var(--to-border);
-  --chart-crosshair: var(--to-ink-3);
-  --chart-1: var(--lb-load);
-  --chart-2: var(--lb-structural);
-  --chart-3: var(--lb-light);
-  --chart-4: var(--to-ink-3);
-  --chart-5: var(--to-ink);
-  --chart-positive: var(--lb-light);
-  --chart-negative: var(--lb-load);
-  --chart-line-primary: var(--to-accent);
-  --chart-line-secondary: var(--to-ink-3);
-  --chart-tooltip-background: var(--to-surface);
-  --chart-tooltip-foreground: var(--to-ink);
-  --chart-tooltip-muted: var(--to-ink-3);
-  --chart-indicator-color: var(--to-ink);
-  --chart-indicator-secondary-color: var(--to-border);
-  --chart-marker-background: var(--to-surface);
-  --chart-marker-border: var(--to-border);
-  --chart-marker-foreground: var(--to-ink);
-  --chart-marker-badge-background: var(--to-ink);
-  --chart-marker-badge-foreground: var(--to-bg);
-  --chart-segment-background: transparent;
-  --chart-segment-line: var(--to-border);
-  --chart-brush-border: var(--to-border);
-  --chart-scale-mix: var(--to-bg);
-  --chart-scale-01: var(--to-border);
-
-  --lb-unverified: var(--to-ink-3);
-  --lb-unverified-soft: hsl(240 5.7% 22%);
-  --lb-contradicted: hsl(0 84% 70%);
-  --lb-contradicted-soft: hsl(0 35% 19%);
-
-  --primary: var(--to-accent);
-  --primary-foreground: var(--to-on-accent);
-  --card: var(--to-surface);
-  --border: var(--to-border);
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 @theme inline {
-  --font-sans: var(--to-font);
-  --font-mono: var(--to-font-mono);
-  --font-serif: var(--to-font-serif);
+  --font-sans: var(--font-ui);
+  --font-serif: var(--font-display);
+  --font-mono: var(--font-mono-face);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -252,30 +108,34 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --color-ink: var(--to-ink);
-  --color-ink-2: var(--to-ink-2);
-  --color-ink-3: var(--to-ink-3);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 
-  --color-load-bearing: var(--lb-load);
-  --color-load-bearing-soft: var(--lb-load-soft);
-  --color-structural: var(--lb-structural);
-  --color-structural-soft: var(--lb-structural-soft);
-  --color-light-partition: var(--lb-light);
-  --color-light-partition-soft: var(--lb-light-soft);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-highlight: var(--highlight);
+  --color-highlight-soft: var(--highlight-soft);
+  --color-on-highlight: var(--on-highlight);
+  --color-positive: var(--positive);
+  --color-positive-soft: var(--positive-soft);
+  --color-danger-soft: var(--danger-soft);
 
-  --color-fact: var(--lb-fact);
-  --color-fact-soft: var(--lb-fact-soft);
-  --color-guess: var(--lb-guess);
-  --color-guess-soft: var(--lb-guess-soft);
-  --color-unverified: var(--lb-unverified);
-  --color-unverified-soft: var(--lb-unverified-soft);
-  --color-contradicted: var(--lb-contradicted);
-  --color-contradicted-soft: var(--lb-contradicted-soft);
-
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 2px);
-  --radius-xl: calc(var(--radius) + 6px);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
 @layer base {
@@ -286,172 +146,213 @@
   html {
     -webkit-text-size-adjust: 100%;
     font-size: 100%;
+    /* Anchored sections clear the sticky header. */
+    scroll-padding-top: calc(var(--header-h) + 1rem);
   }
 
   body {
     margin: 0;
-    font: 1rem / var(--to-line) var(--to-font);
-    color: var(--to-ink);
-    background: var(--to-bg);
+    background: var(--canvas);
+    color: var(--ink);
+    font: 1rem/1.55 var(--font-ui);
     font-feature-settings: "cv05", "ss01";
     -webkit-font-smoothing: antialiased;
+    /* Nothing on the site is wider than the viewport; a stray scrollbar is a bug. */
+    overflow-x: clip;
   }
 
   code,
   kbd,
   pre,
   samp {
-    font-family: var(--to-font-mono);
+    font-family: var(--font-mono-face);
   }
 
   h1,
   h2,
   h3,
   h4 {
-    letter-spacing: -0.01em;
-    line-height: var(--to-line-label);
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    text-wrap: balance;
   }
 
-  /* One focus ring everywhere, the accent's, as tiny office does. */
+  p {
+    text-wrap: pretty;
+  }
+
   :focus-visible {
-    outline: 2px solid var(--to-accent);
+    outline: 2px solid var(--ink);
     outline-offset: 2px;
   }
 
   ::selection {
-    background: var(--to-accent-soft);
-    color: var(--to-ink);
+    background: var(--highlight);
+    color: var(--on-highlight);
   }
 }
 
-@layer utilities {
-  /* The wordmark: Plex Serif, regular weight, never large (tiny office's
-     header rule: "don't make it so big"). */
-  .lb-wordmark {
-    font-family: var(--to-font-serif);
+@layer components {
+  /* The page column. Gutters grow with the viewport: 16px at 360, 24px from
+     768, 32px from 1024. */
+  .page-wrap {
+    width: 100%;
+    max-width: 80rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+  }
+
+  @media (min-width: 48rem) {
+    .page-wrap {
+      padding-inline: 1.5rem;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .page-wrap {
+      padding-inline: 2rem;
+    }
+  }
+
+  /* Reading measure for prose. */
+  .prose-wrap {
+    width: 100%;
+    max-width: 44rem;
+  }
+
+  /* Display type: Plex Serif, for the wordmark and the one heading that opens a page. */
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  /* Figures: tabular, so columns of scores line up. */
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The wordmark: serif, regular, never large. */
+  .wordmark {
+    font-family: var(--font-display);
     font-weight: 400;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
     line-height: 1;
   }
 
-  /* Display type for the one heading that opens a workspace: Serif, because
-     that is what the rest of the app reserves for the wordmark. */
-  .lb-serif {
-    font-family: var(--to-font-serif);
-    font-weight: 400;
-    letter-spacing: -0.015em;
+  /* Keyboard users get a way past the header. */
+  .skip-link {
+    position: fixed;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 100;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-sm);
+    background: var(--ink);
+    color: var(--surface);
+    transform: translateY(-200%);
   }
 
-  /* Figures and keys: Plex Mono with tabular numerals. */
-  .lb-mono {
-    font-family: var(--to-font-mono);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
+  .skip-link:focus {
+    transform: none;
   }
 
-  /* A card is a hairline and a corner, nothing else: no fill (there is no
-     different colour to fill it with) and no shadow. */
-  .lb-surface {
-    background: transparent;
-    border: 1px solid var(--to-border);
-    border-radius: var(--to-radius);
+  /* The yellow marker behind a figure or a label. */
+  .marker {
+    background: linear-gradient(transparent 58%, var(--highlight) 58%);
+    padding-inline: 0.1em;
   }
 
-  /* Hover/focus on the graph's nodes: the accent border, plus an inset ring
-     so the change is visible without a shadow. */
-  .lb-hover-ring {
-    transition: border-color 0.15s;
-  }
-  .lb-hover-ring:hover {
-    border-color: var(--to-accent);
-    outline: 1px solid var(--to-accent);
-    outline-offset: -2px;
-  }
-
-  .lb-label {
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--to-ink-3);
-    line-height: var(--to-line-label);
+  /* A horizontal strip of links that scrolls instead of wrapping on narrow screens. */
+  .scroll-strip {
+    display: flex;
+    gap: 0.375rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding-bottom: 0.25rem;
+    -webkit-overflow-scrolling: touch;
   }
 
-  /* The column: one measure, its insets from the window's edge, shared by the
-     header and the body so the wordmark stands on the first letter of the
-     first card below it (tiny office's --to-col-inset-*). */
-  .to-column {
-    width: 100%;
-    max-width: var(--to-max-w);
-    margin-inline: auto;
-    padding-inline: var(--to-gutter);
+  .scroll-strip > * {
+    flex: 0 0 auto;
   }
 
-  @media (min-width: 40rem) {
-    .to-column {
-      padding-inline: calc(var(--to-gutter) * 1.5);
+  /* From 768px up there is room to wrap: every chip stays visible and nothing
+     hides behind a scrollbar. On a phone the strip keeps scrolling sideways,
+     which is the expected pattern for a row of filters. */
+  @media (min-width: 48rem) {
+    .scroll-strip {
+      flex-wrap: wrap;
+      overflow-x: clip;
+      padding-bottom: 0;
+    }
+
+    .scroll-strip > * {
+      flex: 0 1 auto;
+      max-width: 100%;
     }
   }
 
-  /* A section's heading, as tiny office sets its drawer headings: small,
-     semibold, tracked out, the quiet grey. */
-  .to-head3 {
-    margin: 0;
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--to-ink-3);
-    line-height: var(--to-line-label);
-  }
-
-  .lb-hint {
-    color: var(--to-ink-3);
-    font-size: 0.9em;
-  }
-
-  .lb-rule {
-    border-color: var(--to-border);
-  }
-
-  .animate-rise {
-    animation: lb-rise 200ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
-  }
-
-  @keyframes lb-rise {
-    from {
-      opacity: 0;
-      transform: translateY(4px);
+  /* The ranking table: a real table on wide screens, a stack of labelled rows
+     below 768px. The header is hidden on small screens and each cell prints its
+     own label, so no information is lost and nothing scrolls sideways. */
+  @media (max-width: 47.99rem) {
+    .rank-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
     }
-    to {
-      opacity: 1;
-      transform: none;
+
+    .rank-table tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.375rem 1rem;
+      padding: 0.875rem 1rem;
+    }
+
+    .rank-table tbody td {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0;
+      text-align: right;
+      white-space: normal;
+    }
+
+    .rank-table tbody td::before {
+      content: attr(data-label);
+      color: var(--ink-3);
+      font-weight: 500;
+      text-align: left;
+    }
+
+    .rank-table tbody td[data-label="Model"] {
+      grid-column: 1 / -1;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.125rem;
+      text-align: left;
+      font-weight: 600;
+    }
+
+    .rank-table tbody td[data-label="Model"]::before {
+      font-weight: 500;
     }
   }
+}
 
-  @media (prefers-reduced-motion: reduce) {
-    .animate-rise {
-      animation: none;
-    }
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
-}
-
-/* React Flow, in the same greys. */
-.react-flow__attribution {
-  display: none;
-}
-.react-flow__edge-path {
-  stroke: var(--to-border-strong);
-  stroke-width: 1.25;
-}
-.react-flow__handle {
-  opacity: 0;
-}
-.react-flow__controls button {
-  background: var(--to-surface);
-  border-color: var(--to-border);
-  color: var(--to-ink-2);
-}
-.react-flow__controls button:hover {
-  background: var(--to-surface-2);
 }
