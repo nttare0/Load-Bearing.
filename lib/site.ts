@@ -2,23 +2,28 @@
  * Where this deployment actually lives.
  *
  * Needed because `metadataBase` and `sitemap.ts` must emit absolute URLs, and a
- * wrong host in an `og:image` is a broken share card. The order is deliberate:
- * an explicit env var wins, then Vercel's own production domain, then localhost
- * so development never produces a card pointing at the real site.
+ * wrong host in an `og:image` is a broken share card.
  *
- * `VERCEL_PROJECT_PRODUCTION_URL` is Vercel's documented variable for the stable
- * production domain (as opposed to `VERCEL_URL`, which is the per-deployment
- * preview host). It has no protocol, so one is added.
+ * The order matters. A branch preview must describe *itself*: canonical links
+ * and a sitemap that point at the production domain would claim the preview's
+ * pages live somewhere else, and on a preview of a replace-everything rewrite
+ * that somewhere else is still the old site. So an explicit env var wins, then
+ * the host for this environment — the branch alias on a preview, the project's
+ * production domain in production — and only then the per-deployment host and
+ * localhost.
+ *
+ * Vercel's variables carry no protocol, so one is added.
  */
 export const SITE_URL = (() => {
   const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   if (explicit) return explicit.startsWith("http") ? explicit : `https://${explicit}`;
 
   const production = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-  if (production) return `https://${production}`;
+  const branch = process.env.VERCEL_BRANCH_URL?.trim();
+  const deployment = process.env.VERCEL_URL?.trim();
 
-  const preview = process.env.VERCEL_URL?.trim();
-  if (preview) return `https://${preview}`;
+  const host = process.env.VERCEL_ENV === "production" ? (production ?? branch ?? deployment) : (branch ?? deployment ?? production);
+  if (host) return `https://${host}`;
 
   return "http://localhost:3000";
 })();
