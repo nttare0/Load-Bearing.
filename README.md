@@ -72,7 +72,7 @@ Copy `.env.example` to `.env.local`. Everything is optional:
 
 | Variable | Effect |
 | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | The public URL, for canonical links, the sitemap and share cards. |
+| `NEXT_PUBLIC_SITE_URL` | The public URL, for canonical links, the sitemap and share cards. Unset, it follows the deployment: the branch host on a preview, the production domain in production. |
 | `NEXT_PUBLIC_INDEXABLE` | Set to `0` to keep the deployment out of search engines. |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | A real contact address for the footer. Until it is set, the footer shows a marked placeholder. |
 | `ALLOWED_DEV_ORIGINS` | Development only: preview hostnames the dev server accepts. |
