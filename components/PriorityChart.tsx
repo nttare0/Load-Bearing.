@@ -2,7 +2,7 @@
 
 import { Bar } from "@/components/charts/bar";
 import { BarChart } from "@/components/charts/bar-chart";
-import { ChartTooltip, type TooltipRow } from "@/components/charts/tooltip";
+import { ChartTooltip } from "@/components/charts/tooltip";
 import { Grid } from "@/components/charts/grid";
 import { BarYAxis } from "@/components/charts/bar-y-axis";
 import { band, bandLabel } from "@/lib/score";

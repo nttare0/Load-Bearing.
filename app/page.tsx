@@ -11,6 +11,7 @@ import { assignKeys } from "@/lib/diff";
 import type { ReasonStep } from "@/lib/reasoning";
 import { planForRun, previousRun, readPlans, recordRun, writePlans, type Plan } from "@/lib/plans";
 import { ThreadWorkspace } from "@/components/ThreadWorkspace";
+import { AgentPanel } from "@/components/AgentPanel";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SidebarControls } from "@/components/sidebar-controls";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -22,12 +23,10 @@ import {
   EMPTY_SETTINGS,
   llmHeaders,
   readSettings,
-  writeSettings,
   type LlmSettings,
 } from "@/lib/byok";
 import { BeamToggle } from "@/components/BeamToggle";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { bandLabel } from "@/lib/score";
 import type { Analysis } from "@/lib/schema";
 import {
   createWorkspace,
@@ -66,7 +65,6 @@ function reportsOf(workspace: Workspace, analyses: Record<string, Analysis>): An
     .map((m) => (m.analysisId ? analyses[m.analysisId] : undefined))
     .filter((a): a is Analysis => Boolean(a));
 }
-const LS_PANEL = "load-bearing:panel-open";
 const LS_RAIL = "load-bearing:rail-open";
 const LS_THINKING = "load-bearing:thinking";
 
@@ -86,20 +84,21 @@ export default function Home() {
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [analyses, setAnalyses] = useState<Record<string, Analysis>>({});
   const [plans, setPlans] = useState<Plan[]>([]);
-  const [panelOpen, setPanelOpen] = useState(true);
-  const [mobilePanel, setMobilePanel] = useState<"sessions" | "workspace" | null>(null);
-  const [wideViewport, setWideViewport] = useState(false);
   const [keep, setKeep] = useState(false);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"demo" | "live" | null>(null);
-  // What the server is actually wired to, for the connectors card. Named from
-  // the health response, never guessed: an absent provider reads as absent.
-  const [tools, setTools] = useState<{ model: string | null; storage: string | null }>({
-    model: null,
-    storage: null,
-  });
   /** The simulation skill, as reported by the server. Off unless it says otherwise. */
   const [mirofish, setMirofish] = useState(false);
+  /** The Act harness panel, shown in the workspace in place of the thread.
+   *  There is no Act button: typing an instruction in the composer routes
+   *  here (the third intent), and picking a chat routes back. */
+  const [actOpen, setActOpen] = useState(false);
+  /** The composer-sent goal waiting for the panel. The nonce makes each
+   *  send a fresh run, even when the words repeat. */
+  const [autoGoal, setAutoGoal] = useState<{ text: string; nonce: number } | null>(null);
+  /** A goal handed over from Settings ("+ Connect Gmail"), picked up and
+   *  cleared on load, then run through the same Act destination. */
+  const pendingGoalRef = useRef<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [workspaceReadIssue, setWorkspaceReadIssue] = useState<WorkspaceReadIssue | null>(null);
   // Keep workspace writes disabled until hydration confirms the stored list is
@@ -144,30 +143,23 @@ export default function Home() {
   const [draftPlan, setDraftPlan] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const wide = window.matchMedia("(min-width: 1280px)");
-    const tabletUp = window.matchMedia("(min-width: 768px)");
-    const syncLayout = () => {
-      setWideViewport(wide.matches);
-      if (tabletUp.matches) setMobilePanel(null);
-    };
-    syncLayout();
-    wide.addEventListener("change", syncLayout);
-    tabletUp.addEventListener("change", syncLayout);
-    return () => {
-      wide.removeEventListener("change", syncLayout);
-      tabletUp.removeEventListener("change", syncLayout);
-    };
-  }, []);
-
   // ---- load once, from the browser ----
   useEffect(() => {
     try {
       const stored = localStorage.getItem(LS_ANALYSES);
       if (stored) setAnalyses(JSON.parse(stored) as Record<string, Analysis>);
-      setPanelOpen(localStorage.getItem(LS_PANEL) !== "0");
       setLeftOpen(localStorage.getItem(LS_RAIL) !== "0");
       setLlm(readSettings());
+      const pendingGoal = localStorage.getItem("load-bearing:pending-goal");
+      if (pendingGoal) {
+        localStorage.removeItem("load-bearing:pending-goal");
+        try {
+          const text = (JSON.parse(pendingGoal) as { text?: unknown }).text;
+          if (typeof text === "string" && text.trim()) pendingGoalRef.current = text;
+        } catch {
+          // A malformed handoff is dropped, not routed anywhere.
+        }
+      }
       const savedThinking = localStorage.getItem(LS_THINKING);
       if (savedThinking === "quick" || savedThinking === "think" || savedThinking === "deep") {
         setThinking(savedThinking);
@@ -207,7 +199,6 @@ export default function Home() {
         skills?: { mirofish?: boolean };
       }) => {
         setMode(data.ai === "configured" ? "live" : "demo");
-        setTools({ model: data.provider ?? null, storage: data.storage ?? null });
         setMirofish(data.skills?.mirofish === true);
       })
       .catch(() => setMode(null));
@@ -219,20 +210,6 @@ export default function Home() {
     () => workspaces.find((w) => w.id === currentId) ?? workspaces[0] ?? null,
     [workspaces, currentId]
   );
-
-  const saveLlm = useCallback((next: LlmSettings) => {
-    setLlm(next);
-    writeSettings(next);
-    // The card and the health line both read `tools`, so re-ask with the new
-    // credential rather than leaving the old model name on screen.
-    fetch("/api/settings", { headers: llmHeaders(next) })
-      .then((r) => r.json())
-      .then((data: { provider?: string | null; ai?: string }) => {
-        setTools((prev) => ({ ...prev, model: data.provider ?? prev.model }));
-        if (data.ai) setMode(data.ai === "configured" ? "live" : "demo");
-      })
-      .catch(() => undefined);
-  }, []);
 
   /** Every model call carries the visitor's key when there is one. */
   const modelHeaders = useMemo(() => llmHeaders(llm), [llm]);
@@ -539,7 +516,34 @@ export default function Home() {
   );
 
   /**
-   * Send: one box, two destinations, chosen by the model.
+   * Act: the third destination of the one box.
+   *
+   * The goal lands in the thread as the person's message, the harness panel
+   * opens in the workspace in its place, and the first step is proposed
+   * automatically. When the model finishes, the panel reports back and the
+   * closing summary is appended to the thread, so the run survives leaving
+   * the panel. No button anywhere: the composer is the only entry.
+   */
+  const act = useCallback(
+    (text: string) => {
+      append({ id: newId(), role: "user", text, at: new Date().toISOString() });
+      setActOpen(true);
+      setAutoGoal({ text, nonce: Date.now() });
+    },
+    [append]
+  );
+
+  // A goal handed over from Settings lands through the same destination,
+  // once hydration has somewhere to append it.
+  useEffect(() => {
+    if (!hydrated || !currentId || !pendingGoalRef.current) return;
+    const goalText = pendingGoalRef.current;
+    pendingGoalRef.current = null;
+    act(goalText);
+  }, [hydrated, currentId, act]);
+
+  /**
+   * Send: one box, three destinations, chosen by the model.
    *
    * The composer used to make the person pick Ask or Agent before sending, using
    * a regex to guess a default. Both halves of that were the app's job. Now the
@@ -554,7 +558,7 @@ export default function Home() {
     async (text: string, keep: boolean, effort?: string, files?: MessageFile[]) => {
       if (!current) return;
 
-      let intent: "plan" | "question" = "plan";
+      let intent: "plan" | "question" | "act" = "plan";
       let guessed = true;
       try {
         const response = await fetch("/api/intent", {
@@ -563,8 +567,11 @@ export default function Home() {
           body: JSON.stringify({ text }),
         });
         if (response.ok) {
-          const data = (await response.json()) as { intent?: "plan" | "question"; fallback?: boolean };
-          if (data.intent === "plan" || data.intent === "question") {
+          const data = (await response.json()) as {
+            intent?: "plan" | "question" | "act";
+            fallback?: boolean;
+          };
+          if (data.intent === "plan" || data.intent === "question" || data.intent === "act") {
             intent = data.intent;
             guessed = data.fallback === true;
           }
@@ -574,6 +581,7 @@ export default function Home() {
       }
 
       if (intent === "question") await ask(text, effort, files);
+      else if (intent === "act") act(text);
       else await analyze(text, keep, { effort, files });
 
       // One line on the turn, so the routing is not invisible work. Only shown
@@ -583,11 +591,13 @@ export default function Home() {
         toast.message(
           intent === "question"
             ? "Answered from your workspace. Add a model key in Settings and this decides itself."
-            : "Ran the five passes. Add a model key in Settings and this decides itself."
+            : intent === "act"
+              ? "Acted in your connected apps. Add a model key in Settings and this decides itself."
+              : "Ran the five passes. Add a model key in Settings and this decides itself."
         );
       }
     },
-    [analyze, ask, current]
+    [analyze, ask, act, current]
   );
 
   /** Run a plan again from its latest text, without re-pasting it. */
@@ -661,7 +671,6 @@ export default function Home() {
   const select = useCallback((id: string) => {
     setCurrentId(id);
     writeCurrentId(id);
-    setMobilePanel(null);
   }, []);
 
   /**
@@ -673,7 +682,6 @@ export default function Home() {
    * for evidence to land on, so two chats about two plans cannot cross.
    */
   const create = useCallback(() => {
-    setMobilePanel(null);
     /*
      * Pressing New chat twice does not make two chats.
      *
@@ -805,33 +813,6 @@ export default function Home() {
     toast.success("Saved workspaces loaded.");
   }, [commitWorkspaces, currentId]);
 
-  const deleteResource = useCallback(
-    (resourceId: string) => {
-      if (!currentId) return;
-      update(currentId, (workspace) => ({
-        ...workspace,
-        resources: workspace.resources.filter((resource) => resource.id !== resourceId),
-      }));
-      toast.success("Saved item deleted from this workspace.");
-    },
-    [currentId, update]
-  );
-
-  const editClaim = useCallback(
-    (analysisId: string, ref: string, text: string) => {
-      const analysis = analyses[analysisId];
-      if (!analysis) return;
-      const next: Analysis = {
-        ...analysis,
-        updatedAt: new Date().toISOString(),
-        claims: analysis.claims.map((claim) => claim.ref === ref ? { ...claim, claim: text } : claim),
-      };
-      saveAnalyses({ ...analyses, [analysisId]: next });
-      toast.success("Assumption saved in this browser.");
-    },
-    [analyses, saveAnalyses]
-  );
-
   const prevOf = useCallback(
     (analysisId: string) => previousRun(planForRun(plans, analysisId), analyses, analysisId),
     [analyses, plans]
@@ -841,17 +822,6 @@ export default function Home() {
     (analysisId: string) => planForRun(plans, analysisId)?.id,
     [plans]
   );
-
-  const togglePanel = useCallback(() => {
-    setPanelOpen((prev) => {
-      try {
-        localStorage.setItem(LS_PANEL, prev ? "0" : "1");
-      } catch {
-        // Not worth reporting.
-      }
-      return !prev;
-    });
-  }, []);
 
   // Workspace tabs below read only from this session's saved reports and resources.
 
@@ -889,19 +859,6 @@ export default function Home() {
   }, []);
 
 
-  // Escape closes the panel, as it would a drawer anywhere else.
-  useEffect(() => {
-    if (!panelOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPanelOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [panelOpen]);
-
-  // The latest report is what the rail describes. It is the same object the
-  // thread renders, so the two can never disagree.
-  const latest = current ? reportsOf(current, analyses).at(-1) : undefined;
   const threaded = Boolean(current && current.messages.length > 0);
 
   // What the top bar says: `New chat` while it is one, the chat's name after.
@@ -926,7 +883,10 @@ export default function Home() {
   return (
     <SidebarProvider open={leftOpen} onOpenChange={setChatsOpen} className="relative min-h-dvh">
       <AppSidebar
-        onCreate={create}
+        onCreate={() => {
+          setActOpen(false);
+          create();
+        }}
         chats={
           <>
             <WorkspaceRail
@@ -937,8 +897,10 @@ export default function Home() {
                 messages: w.messages.length,
               }))}
               currentId={currentId}
-              onSelect={select}
-              onCreate={create}
+              onSelect={(id) => {
+                setActOpen(false);
+                select(id);
+              }}
               onDelete={remove}
               onRename={renameSession}
               onArchive={archiveSession}
@@ -1044,22 +1006,38 @@ export default function Home() {
               </div>
             </div>
           )}
-          <ThreadWorkspace
-            workspace={current}
-            analyses={analyses}
-            prevOf={prevOf}
-            planOf={planOf}
-            onOutcome={recordOutcome}
-            onDeleteReport={deleteReport}
-            onRerun={rerun}
-            busy={busy}
-            stage={stage}
-            reasoning={reasoning}
-            composer={composer}
-            mirofish={mirofish}
-            demo={mode === "demo"}
-            onExample={(text) => setDraftPlan(text)}
-          />
+          <div className={actOpen ? undefined : "hidden"}>
+            <AgentPanel
+              autoGoal={autoGoal}
+              onFinish={(summary) =>
+                append({
+                  id: newId(),
+                  role: "assistant",
+                  kind: "answer",
+                  text: `Act finished: ${summary}`,
+                  at: new Date().toISOString(),
+                })
+              }
+            />
+          </div>
+          <div className={actOpen ? "hidden" : undefined}>
+            <ThreadWorkspace
+              workspace={current}
+              analyses={analyses}
+              prevOf={prevOf}
+              planOf={planOf}
+              onOutcome={recordOutcome}
+              onDeleteReport={deleteReport}
+              onRerun={rerun}
+              busy={busy}
+              stage={stage}
+              reasoning={reasoning}
+              composer={composer}
+              mirofish={mirofish}
+              demo={mode === "demo"}
+              onExample={(text) => setDraftPlan(text)}
+            />
+          </div>
           <div ref={endRef} />
         </main>
       </div>
@@ -1067,7 +1045,10 @@ export default function Home() {
       {/* Below 768px the sidebar is hidden, so these three destinations move to
           the bottom of the screen instead of disappearing entirely. */}
       <MobileBar
-        onNewChat={create}
+        onNewChat={() => {
+          setActOpen(false);
+          create();
+        }}
         onChats={chats.toggle}
         onSettings={() => {
           window.location.href = "/settings";

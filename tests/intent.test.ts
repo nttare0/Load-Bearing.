@@ -46,6 +46,18 @@ test("the prompt pins the format to one word", () => {
   assert.match(INTENT_PROMPT, /exactly one word/i);
   assert.match(INTENT_PROMPT, /plan/);
   assert.match(INTENT_PROMPT, /question/);
+  assert.match(INTENT_PROMPT, /act/);
+});
+
+test("an instruction to act in another app is the third destination", () => {
+  assert.equal(guessIntent("Send the standup summary to #general"), "act");
+  assert.equal(guessIntent("Create a ticket for the rider shortage"), "act");
+  assert.equal(guessIntent("Check my inbox for anything from the landlord"), "act");
+  // Descriptions of intent stay plans, questions stay questions.
+  assert.equal(guessIntent("We will send riders to the new neighbourhood in June."), "plan");
+  assert.equal(guessIntent("What should we send to investors?"), "question");
+  assert.equal(readIntent("act", "plan"), "act");
+  assert.equal(readIntent("Act.", "question"), "act");
 });
 
 test("both outcomes have a label, and neither says 'mode'", () => {

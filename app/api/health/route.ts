@@ -3,6 +3,7 @@ import { geminiKey, generate, generateStructured } from "@/lib/gemini";
 import { z } from "zod";
 import { storageMode } from "@/lib/store";
 import { mirofishEnabled } from "@/lib/mirofish";
+import { describeComposio, listComposioTools } from "@/lib/composio";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -18,6 +19,11 @@ export const maxDuration = 30;
  * that is present is not the same as a key that authenticates — Google has been
  * issuing keys that pass validation and still return 401 — so the difference
  * should be visible without spending a whole analysis to find out.
+ *
+ * `?check=composio` does the same for Composio Connect: a real MCP
+ * initialize + tools/list against connect.composio.dev/mcp, so "configured"
+ * separates from "Composio accepted the key". Read-only — listing tools
+ * executes nothing.
  */
 export async function GET(request: Request) {
   const ai = describeProvider();
@@ -30,7 +36,19 @@ export async function GET(request: Request) {
       ok: true,
       ...ai,
       storage: await storageMode(),
+      composio: describeComposio(),
       check: await checkGeminiSchema(),
+      time: new Date().toISOString(),
+    });
+  }
+
+  if (check === "composio") {
+    return Response.json({
+      ok: true,
+      ...ai,
+      storage: await storageMode(),
+      composio: describeComposio(),
+      check: await listComposioTools(),
       time: new Date().toISOString(),
     });
   }
@@ -40,6 +58,7 @@ export async function GET(request: Request) {
       ok: true,
       ...ai,
       storage: await storageMode(),
+      composio: describeComposio(),
       check: ai.provider === "gemini" ? await checkGemini() : { ran: false, note: "no live check for this provider" },
       time: new Date().toISOString(),
     });
@@ -49,6 +68,9 @@ export async function GET(request: Request) {
     ok: true,
     ...ai,
     storage: await storageMode(),
+    // Whether the Composio connector is configured. Capability, not a live
+    // answer — `?check=composio` is the live one.
+    composio: describeComposio(),
     // Skills are named only when they are usable. A tab that always says
     // "not enabled" is a dead end, so the UI hides what this reports as off.
     skills: { mirofish: mirofishEnabled() },

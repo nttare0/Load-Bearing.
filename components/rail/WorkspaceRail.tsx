@@ -14,7 +14,6 @@ export function WorkspaceRail({
   workspaces,
   currentId,
   onSelect,
-  onCreate,
   onDelete,
   onRename,
   onArchive,
@@ -23,7 +22,6 @@ export function WorkspaceRail({
   workspaces: SessionListItem[];
   currentId: string | null;
   onSelect: (id: string) => void;
-  onCreate: () => void;
   onDelete: (id: string) => void;
   onRename: (id: string, name: string) => void;
   onArchive: (id: string) => void;
