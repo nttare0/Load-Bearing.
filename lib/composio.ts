@@ -24,14 +24,18 @@
  * it holds the endpoint, reads the key, speaks enough MCP to initialize a
  * session and list the tools. `/api/health?check=composio` runs that probe.
  *
- * It does not execute tools. Execution is a write into somebody else's
- * account — send this email, change that ticket — and this app's rule is
- * that nothing model-driven writes without a person approving the specific
- * act (the same reason resource deletions need approval in `lib/resources`).
- * An execute path wants its own route, its own approval surface and its own
- * tests. Until then, no Composio tool runs from here, and nothing Composio
- * returns is treated as evidence for a claim: tool output is data from an
- * app, not a source with a URL behind it.
+ * It can also execute — `callComposioTool` below — and that half is fenced
+ * rather than free. Execution is a write into somebody else's account —
+ * send this email, change that ticket — and this app's rule is that nothing
+ * model-driven writes without a person approving the specific act (the same
+ * reason resource deletions need approval in `lib/resources`). So the only
+ * caller of `callComposioTool` is the agent route, and it only calls it
+ * with a server-signed approval for exactly the arguments being executed
+ * (see `lib/agent.ts`). There is no general-purpose "run this tool" path.
+ *
+ * And nothing Composio returns is treated as evidence for a claim: tool
+ * output is data from an app, not a source with a URL behind it. Agent
+ * results never enter a claim, a score, or an evidence array.
  *
  * ---------------------------------------------------------------------------
  * THE KEY
@@ -132,11 +136,108 @@ export function describeComposio(): { configured: boolean; host: string } {
   return { configured: composioEnabled(), host: composioHost() };
 }
 
+/** Shape of a consumer key, checked before one is trusted from a header. */
+export function validConsumerKeyShape(key: string): boolean {
+  return key.startsWith("ck_") && key.length >= 20 && !/\s/.test(key);
+}
+
+/**
+ * Config for a specific key — the deployment's, or a visitor's own brought
+ * per request (`x-composio-key`). A visitor key is used for that request
+ * only, exactly like a BYOK model key: never stored, never logged, never
+ * returned. An override that fails the shape check is ignored here; the
+ * route turns it into a 400 so a malformed paste is visible, not silent.
+ */
+export function composioConfigFor(overrideKey?: string | null): ComposioConfig | null {
+  const key = (overrideKey ?? "").trim();
+  if (key && validConsumerKeyShape(key)) {
+    return { url: composioEndpoint(), host: composioHost(), key };
+  }
+  return composioConfig();
+}
+
+// ---------------------------------------------------------------------------
+// Calling tools: the harness half
+// ---------------------------------------------------------------------------
+
+/**
+ * Meta-tools the agent may call. Deliberately four of the seven:
+ *
+ *   - COMPOSIO_REMOTE_WORKBENCH and COMPOSIO_REMOTE_BASH_TOOL run code in a
+ *     Composio sandbox. That is a larger gate than acting in an app — it
+ *     executes arbitrary code, not a named app operation — so they stay out
+ *     until there is a reason and a second approval for them.
+ *   - COMPOSIO_WAIT_FOR_CONNECTIONS blocks waiting for a browser OAuth flow
+ *     to finish; a request/response API step is the wrong shape for it. The
+ *     flow still works: MANAGE_CONNECTIONS returns the auth link, the person
+ *     completes it, and the next proposal re-checks connection status.
+ */
+export const AGENT_ALLOWED_TOOLS = [
+  "COMPOSIO_SEARCH_TOOLS",
+  "COMPOSIO_GET_TOOL_SCHEMAS",
+  "COMPOSIO_MANAGE_CONNECTIONS",
+  "COMPOSIO_MULTI_EXECUTE_TOOL",
+] as const;
+
+/**
+ * Proposals per goal before the loop stops itself. Lives here, not in
+ * lib/agent.ts, because the client screen needs the number and this module
+ * is the only Composio file safe to bundle for the browser.
+ */
+export const AGENT_MAX_STEPS = 12;
+
+export type AgentToolName = (typeof AGENT_ALLOWED_TOOLS)[number];
+
+const MAX_CALL_JSON = 32_000;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Is this an executable call? Checked twice — when the model proposes it and
+ * again before execution — because the second check is the one standing
+ * between an approval token and Composio, and tokens can outlive prompts.
+ * Returns a sentence a person can act on, or null when the call is sound.
+ */
+export function validateToolCall(name: unknown, args: unknown): string | null {
+  if (typeof name !== "string" || !(AGENT_ALLOWED_TOOLS as readonly string[]).includes(name)) {
+    return `“${typeof name === "string" ? name : "…"}” is not a tool the agent may call. Allowed: ${AGENT_ALLOWED_TOOLS.join(", ")}.`;
+  }
+  if (!isPlainObject(args)) return "Tool arguments must be a JSON object.";
+  let json: string;
+  try {
+    json = JSON.stringify(args);
+  } catch {
+    return "Tool arguments could not be read as JSON.";
+  }
+  if (json.length > MAX_CALL_JSON) {
+    return `Tool arguments are ${json.length.toLocaleString()} characters; the limit is ${MAX_CALL_JSON.toLocaleString()}.`;
+  }
+  if (name === "COMPOSIO_MULTI_EXECUTE_TOOL") {
+    const tools = (args as { tools?: unknown }).tools;
+    if (!Array.isArray(tools) || tools.length === 0) {
+      return "COMPOSIO_MULTI_EXECUTE_TOOL needs a tools array with at least one {tool_slug, arguments} entry — search first, never guess a slug.";
+    }
+    if (tools.length > 50) return `COMPOSIO_MULTI_EXECUTE_TOOL takes at most 50 tools per call; this one has ${tools.length}.`;
+    for (const entry of tools) {
+      if (!isPlainObject(entry)) return "Every entry in tools must be an object with tool_slug and arguments.";
+      if (typeof entry.tool_slug !== "string" || !entry.tool_slug.trim()) {
+        return "Every entry in tools needs a tool_slug from COMPOSIO_SEARCH_TOOLS results.";
+      }
+      if (!isPlainObject(entry.arguments)) {
+        return `The arguments for ${entry.tool_slug} must be a JSON object matching its schema.`;
+      }
+    }
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // The MCP handshake: initialize, then tools/list
 // ---------------------------------------------------------------------------
 
-export type ComposioTool = { name: string; description?: string };
+export type ComposioTool = { name: string; description?: string; inputSchema?: unknown };
 
 export type ComposioProbe = {
   ok: boolean;
@@ -155,7 +256,10 @@ type JsonRpcMessage = {
   result?: {
     protocolVersion?: string;
     serverInfo?: { name?: string };
-    tools?: { name?: string; description?: string }[];
+    tools?: { name?: string; description?: string; inputSchema?: unknown }[];
+    content?: { type?: string; text?: string }[];
+    structuredContent?: unknown;
+    isError?: boolean;
   };
   error?: { message?: string };
 };
@@ -169,7 +273,8 @@ async function mcpPost(
   config: ComposioConfig,
   body: Record<string, unknown>,
   sessionId: string | null,
-  fetcher: Fetcher
+  fetcher: Fetcher,
+  timeoutMs: number = TIMEOUT_MS
 ): Promise<{ status: number; sessionId: string | null; message: JsonRpcMessage | null; text: string }> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -182,7 +287,7 @@ async function mcpPost(
     method: "POST",
     headers,
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const text = await response.text();
 
@@ -221,6 +326,48 @@ export function parseRpc(text: string, contentType: string, wantsId: number | nu
   return null;
 }
 
+type SessionOpen =
+  | { ok: true; sessionId: string | null; server?: string; protocolVersion?: string }
+  | { ok: false; error: string };
+
+/** The initialize handshake every Composio conversation starts with. */
+async function openSession(config: ComposioConfig, fetcher: Fetcher): Promise<SessionOpen> {
+  const init = await mcpPost(
+    config,
+    {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: PROTOCOL_VERSION,
+        capabilities: {},
+        clientInfo: { name: "load-bearing", version: "1.0.0" },
+      },
+    },
+    null,
+    fetcher
+  );
+  if (init.status >= 400) {
+    return { ok: false, error: scrub(`Composio MCP returned HTTP ${init.status}: ${init.text || "no body"}`, config.key) };
+  }
+  if (!init.message?.result) {
+    return {
+      ok: false,
+      error: scrub(init.message?.error?.message ?? "Composio MCP did not return an initialize result", config.key),
+    };
+  }
+  // Stateless servers may not want this; sending it is harmless either way.
+  await mcpPost(config, { jsonrpc: "2.0", method: "notifications/initialized" }, init.sessionId, fetcher).catch(
+    () => undefined
+  );
+  return {
+    ok: true,
+    sessionId: init.sessionId,
+    server: init.message.result.serverInfo?.name,
+    protocolVersion: init.message.result.protocolVersion,
+  };
+}
+
 /**
  * List the tools at the other end of the MCP connection.
  *
@@ -247,52 +394,18 @@ export async function listComposioTools(
   const fetcher = opts.fetcher ?? fetch;
 
   try {
-    const init = await mcpPost(
-      config,
-      {
-        jsonrpc: "2.0",
-        id: 1,
-        method: "initialize",
-        params: {
-          protocolVersion: PROTOCOL_VERSION,
-          capabilities: {},
-          clientInfo: { name: "load-bearing", version: "1.0.0" },
-        },
-      },
-      null,
-      fetcher
-    );
-    if (init.status >= 400) {
-      return {
-        ok: false,
-        configured: true,
-        tools: [],
-        ms: Date.now() - started,
-        error: scrub(`Composio MCP returned HTTP ${init.status}: ${init.text || "no body"}`, config.key),
-      };
-    }
-    if (!init.message?.result) {
-      return {
-        ok: false,
-        configured: true,
-        tools: [],
-        ms: Date.now() - started,
-        error: scrub(init.message?.error?.message ?? "Composio MCP did not return an initialize result", config.key),
-      };
+    const session = await openSession(config, fetcher);
+    if (!session.ok) {
+      return { ok: false, configured: true, tools: [], ms: Date.now() - started, error: session.error };
     }
 
-    // Stateless servers may not want this; sending it is harmless either way.
-    await mcpPost(config, { jsonrpc: "2.0", method: "notifications/initialized" }, init.sessionId, fetcher).catch(
-      () => undefined
-    );
-
-    const listed = await mcpPost(config, { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }, init.sessionId, fetcher);
+    const listed = await mcpPost(config, { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }, session.sessionId, fetcher);
     if (listed.status >= 400) {
       return {
         ok: false,
         configured: true,
-        server: init.message.result.serverInfo?.name,
-        protocolVersion: init.message.result.protocolVersion,
+        server: session.server,
+        protocolVersion: session.protocolVersion,
         tools: [],
         ms: Date.now() - started,
         error: scrub(`Composio MCP returned HTTP ${listed.status} on tools/list`, config.key),
@@ -302,8 +415,8 @@ export async function listComposioTools(
       return {
         ok: false,
         configured: true,
-        server: init.message.result.serverInfo?.name,
-        protocolVersion: init.message.result.protocolVersion,
+        server: session.server,
+        protocolVersion: session.protocolVersion,
         tools: [],
         ms: Date.now() - started,
         error: scrub(listed.message?.error?.message ?? "Composio MCP did not return a tool list", config.key),
@@ -313,13 +426,14 @@ export async function listComposioTools(
     return {
       ok: true,
       configured: true,
-      server: init.message.result.serverInfo?.name,
-      protocolVersion: init.message.result.protocolVersion,
+      server: session.server,
+      protocolVersion: session.protocolVersion,
       tools: listed.message.result.tools
         .filter((tool) => typeof tool.name === "string" && tool.name.length > 0)
         .map((tool) => ({
           name: tool.name as string,
           ...(tool.description ? { description: tool.description.replace(/\s+/g, " ").slice(0, 200) } : {}),
+          ...(tool.inputSchema !== undefined ? { inputSchema: tool.inputSchema } : {}),
         })),
       ms: Date.now() - started,
     };
@@ -329,6 +443,112 @@ export async function listComposioTools(
       ok: false,
       configured: true,
       tools: [],
+      ms: Date.now() - started,
+      error: scrub(`Could not reach Composio MCP at ${config.host}: ${message}`, config.key),
+    };
+  }
+}
+
+export type ComposioCallResult = {
+  ok: boolean;
+  configured: boolean;
+  server?: string;
+  tool: string;
+  /** The tool's own reply as text — what the next proposal reasons over. */
+  resultText: string;
+  isError: boolean;
+  ms: number;
+  error?: string;
+};
+
+const MAX_RESULT_TEXT = 12_000;
+const CALL_TIMEOUT_MS = 60_000;
+
+/**
+ * Execute one approved meta-tool call.
+ *
+ * "Approved" is the caller's word to enforce, not this function's — the
+ * route only reaches here with a server-signed approval for exactly these
+ * arguments (see lib/agent.ts). What this function adds is the second
+ * validation pass and honest failure shapes: a tool that ran and failed is
+ * `ok: false` with its own text preserved, because the agent's next step
+ * needs to see why, not a generic transport error.
+ */
+export async function callComposioTool(
+  config: ComposioConfig,
+  name: string,
+  args: Record<string, unknown>,
+  opts: { fetcher?: Fetcher } = {}
+): Promise<ComposioCallResult> {
+  const started = Date.now();
+  const invalid = validateToolCall(name, args);
+  if (invalid) {
+    return { ok: false, configured: true, tool: name, resultText: "", isError: true, ms: Date.now() - started, error: invalid };
+  }
+  const fetcher = opts.fetcher ?? fetch;
+
+  try {
+    const session = await openSession(config, fetcher);
+    if (!session.ok) {
+      return { ok: false, configured: true, tool: name, resultText: "", isError: true, ms: Date.now() - started, error: session.error };
+    }
+
+    const called = await mcpPost(
+      config,
+      { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name, arguments: args } },
+      session.sessionId,
+      fetcher,
+      CALL_TIMEOUT_MS
+    );
+    if (called.status >= 400) {
+      return {
+        ok: false,
+        configured: true,
+        server: session.server,
+        tool: name,
+        resultText: "",
+        isError: true,
+        ms: Date.now() - started,
+        error: scrub(`Composio MCP returned HTTP ${called.status} on tools/call: ${called.text || "no body"}`, config.key),
+      };
+    }
+
+    const result = called.message?.result;
+    const textParts = (result?.content ?? [])
+      .map((part) => (typeof part.text === "string" ? part.text : ""))
+      .filter(Boolean);
+    let resultText = textParts.join("\n");
+    if (!resultText && result?.structuredContent !== undefined) {
+      resultText = JSON.stringify(result.structuredContent);
+    }
+    if (!resultText && called.message?.error?.message) {
+      resultText = called.message.error.message;
+    }
+    if (resultText.length > MAX_RESULT_TEXT) {
+      resultText = `${resultText.slice(0, MAX_RESULT_TEXT)}\n…[truncated at ${MAX_RESULT_TEXT.toLocaleString()} characters]`;
+    }
+
+    const isError = Boolean(result?.isError || called.message?.error);
+    return {
+      ok: !isError,
+      configured: true,
+      server: session.server,
+      tool: name,
+      resultText: scrub(resultText, config.key),
+      isError,
+      ms: Date.now() - started,
+      ...(called.message?.error?.message
+        ? { error: scrub(called.message.error.message, config.key) }
+        : {}),
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      ok: false,
+      configured: true,
+      tool: name,
+      resultText: "",
+      isError: true,
       ms: Date.now() - started,
       error: scrub(`Could not reach Composio MCP at ${config.host}: ${message}`, config.key),
     };

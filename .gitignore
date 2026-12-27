@@ -16,7 +16,8 @@ next-env.d.ts
 
 # Agent skill bundles installed by `npx skills add` (~500KB of markdown per
 # vendor directory). These are tooling, not project source: they are installed
-# per-machine and would otherwise dominate every diff.
-agent/
+# per-machine and would otherwise dominate every diff. Anchored to the repo
+# root: an unanchored pattern would also ignore app/agent/ and app/api/agent/.
+/agent/
 .agents/
 .claude/

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { FileText, Plus, Scale, Settings2 } from "lucide-react";
+import { Bot, FileText, Plus, Scale, Settings2 } from "lucide-react";
 
 import {
   Sidebar,
@@ -60,6 +60,14 @@ export function AppSidebar({
 
       <SidebarFooter>
         <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild>
+              <a href="/agent">
+                <Bot />
+                <span>Act</span>
+              </a>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton asChild>
               <a href="/settings">

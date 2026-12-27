@@ -235,7 +235,7 @@ OAuth link to approve in a browser; the connection then persists.
 | **Where it is wired** | `lib/composio.ts`; reported by `/api/health` and `/api/settings`, shown as the **Composio** row in Settings → Connectors |
 | **When it is on** | Only when `COMPOSIO_CONSUMER_API_KEY` is set (a `ck_…` consumer key from the Composio dashboard). No key, grey row, nothing leaves the server |
 | **How it is proven** | `/api/health?check=composio` runs a real MCP handshake (`initialize`, then `tools/list`) server-side. "Configured" is the setting; the check is the answer |
-| **What it cannot do (yet)** | Execute tools. Nothing here calls `COMPOSIO_MULTI_EXECUTE_TOOL` — writing into someone's accounts wants an approval surface first, the same rule that keeps model-proposed deletions behind a person. And nothing Composio returns may ever enter a claim's `evidence` |
+| **What it can do** | Act mode (below): a bounded, human-approved agent loop over the connected apps. And nothing Composio returns may ever enter a claim's `evidence` — tool output is data, not a source |
 
 The key travels as the `x-consumer-api-key` header, server-side only, and is
 scrubbed out of every error before it is shown. It is **not** the platform
@@ -244,6 +244,38 @@ platform key in `COMPOSIO_API_KEY` is ignored unless it carries the `ck_` prefix
 `COMPOSIO_MCP_URL` may override the endpoint, but only to an `https` URL on a
 `composio.dev` host; anything else falls back to `https://connect.composio.dev/mcp`
 rather than aiming the server's fetch at an arbitrary host.
+
+### Act mode: a bounded harness
+
+`/agent` is the harness: the observe–decide–act loop, with a person inside it
+(`POST /api/agent`, planner in `lib/agent.ts`).
+
+1. **Propose.** The model sees the goal, the transcript, and Composio's live
+   tool schemas, and proposes one step (`COMPOSIO_SEARCH_TOOLS` first — slugs
+   are never guessed). It executes nothing.
+2. **Approve.** The exact call — tool, summary, full arguments as JSON — is
+   shown to the person. The proposal carries a token signed by the server
+   (HMAC keyed by a hash of the Composio key) over those exact arguments.
+3. **Execute.** The route verifies the signature and runs only the signed
+   arguments. Arguments sent by the client alone are refused; there is no
+   general "run this tool" endpoint. The result joins the transcript and the
+   loop proposes again — at most **12 proposals per goal**, approvals expiring
+   after 10 minutes.
+
+Four of the seven meta-tools are callable (`SEARCH_TOOLS`, `GET_TOOL_SCHEMAS`,
+`MANAGE_CONNECTIONS`, `MULTI_EXECUTE_TOOL`). The two remote-code sandbox tools
+stay excluded — executing arbitrary code is a bigger gate than acting in an
+app — as does `WAIT_FOR_CONNECTIONS`, which blocks on a browser OAuth flow a
+request/response step cannot wait out (the auth link comes back from
+`MANAGE_CONNECTIONS`; the person approves it; the next proposal re-checks).
+
+**Whose apps?** The deployment's `COMPOSIO_CONSUMER_API_KEY` when set, or a
+visitor's own `ck_…` key pasted on the Act page and sent per request as
+`x-composio-key` (BYOK pattern: used for those calls only, never stored). On a
+public deployment, the deployment key means anyone who can reach `/agent` —
+approval clicks included — acts on the operator's connected apps. Rate limits
+bound the spending; they do not make that safe. Public deployments should
+expect visitors to bring their own key.
 
 ## MiroFish: simulation as research, never as evidence
 
@@ -383,6 +415,8 @@ app/
 lib/
   gemini.ts             Gemini over REST: schema-constrained + prose calls
   mirofish.ts           MiroFish client; predictions only, never evidence
+  composio.ts           Composio Connect MCP client; configured state, probe, approved calls
+  agent.ts              the harness planner: proposals, transcript, signed approvals
   workspace.ts          workspaces, threads and their storage
   plans.ts              a plan and its runs, so re-analysis can be compared
   diff.ts               stable claim keys + what moved between two runs
