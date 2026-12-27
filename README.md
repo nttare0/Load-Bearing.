@@ -247,8 +247,11 @@ rather than aiming the server's fetch at an arbitrary host.
 
 ### Act mode: a bounded harness
 
-`/agent` is the harness: the observe–decide–act loop, with a person inside it
-(`POST /api/agent`, planner in `lib/agent.ts`).
+The Act panel in the workspace is the harness: the observe–decide–act loop,
+with a person inside it (`POST /api/agent`, planner in `lib/agent.ts`). There is
+no separate Act route — the sidebar's Act item (and the mobile bar's) toggles the
+panel in place of the thread, so the workspace stays the single entry point and
+analysis and acting share one shell, one sidebar, one set of keys.
 
 1. **Propose.** The model sees the goal, the transcript, and Composio's live
    tool schemas, and proposes one step (`COMPOSIO_SEARCH_TOOLS` first — slugs
@@ -270,9 +273,9 @@ request/response step cannot wait out (the auth link comes back from
 `MANAGE_CONNECTIONS`; the person approves it; the next proposal re-checks).
 
 **Whose apps?** The deployment's `COMPOSIO_CONSUMER_API_KEY` when set, or a
-visitor's own `ck_…` key pasted on the Act page and sent per request as
+visitor's own `ck_…` key pasted in the Act panel and sent per request as
 `x-composio-key` (BYOK pattern: used for those calls only, never stored). On a
-public deployment, the deployment key means anyone who can reach `/agent` —
+public deployment, the deployment key means anyone who can open the Act panel —
 approval clicks included — acts on the operator's connected apps. Rate limits
 bound the spending; they do not make that safe. Public deployments should
 expect visitors to bring their own key.

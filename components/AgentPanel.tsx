@@ -1,9 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import {
-  ArrowLeft,
   Bot,
   Check,
   Eye,
@@ -24,7 +22,7 @@ import type { AgentProposal, AgentTranscriptEntry } from "@/lib/agent";
 import { maskKey, llmHeaders, readSettings } from "@/lib/byok";
 
 /**
- * Act: the harness page.
+ * Act: the harness panel, inside the workspace.
  *
  * The loop this screen drives, in the open:
  *
@@ -59,7 +57,7 @@ function readComposioKey(): string {
   }
 }
 
-export function AgentScreen() {
+export function AgentPanel() {
   const [goal, setGoal] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [step, setStep] = useState(0);
@@ -247,16 +245,8 @@ export function AgentScreen() {
 
   return (
     <div className="mx-auto flex w-full max-w-[38rem] flex-col px-[1rem] pb-[3rem] pt-[1rem]">
-      <Link
-        href="/"
-        className="mb-[0.75rem] flex w-fit items-center gap-[0.25rem] text-[0.75rem] text-ink-3 hover:text-foreground"
-      >
-        <ArrowLeft aria-hidden className="size-3.5" />
-        Back to the workspace
-      </Link>
-
       <header className="mb-[1rem] flex flex-col gap-[0.1875rem]">
-        <h1 className="lb-serif text-[1.625rem] leading-[1.1] text-foreground">Act</h1>
+        <h2 className="lb-serif text-[1.375rem] leading-[1.1] text-foreground">Act</h2>
         <p className="text-[0.8125rem] leading-[1.5] text-ink-3">
           A bounded harness over your connected apps. The model proposes one step at a
           time, you approve the exact call, and only then does it run — up to{" "}

@@ -99,7 +99,7 @@ export async function POST(request: Request) {
     return Response.json(
       {
         error:
-          "No Composio consumer key is available. Set COMPOSIO_CONSUMER_API_KEY on the deployment, or paste your own ck_… key on the Act page. Nothing ran.",
+          "No Composio consumer key is available. Set COMPOSIO_CONSUMER_API_KEY on the deployment, or paste your own ck_… key in the Act panel. Nothing ran.",
         code: "no_composio_key",
       },
       { status: 409 }

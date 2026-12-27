@@ -11,6 +11,7 @@ import { assignKeys } from "@/lib/diff";
 import type { ReasonStep } from "@/lib/reasoning";
 import { planForRun, previousRun, readPlans, recordRun, writePlans, type Plan } from "@/lib/plans";
 import { ThreadWorkspace } from "@/components/ThreadWorkspace";
+import { AgentPanel } from "@/components/AgentPanel";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SidebarControls } from "@/components/sidebar-controls";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -105,6 +106,9 @@ export default function Home() {
   });
   /** The simulation skill, as reported by the server. Off unless it says otherwise. */
   const [mirofish, setMirofish] = useState(false);
+  /** The Act harness panel, shown in the workspace in place of the thread.
+   *  One entry point: this screen is the app, and Act is a mode of it. */
+  const [actOpen, setActOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [workspaceReadIssue, setWorkspaceReadIssue] = useState<WorkspaceReadIssue | null>(null);
   // Keep workspace writes disabled until hydration confirms the stored list is
@@ -932,7 +936,12 @@ export default function Home() {
   return (
     <SidebarProvider open={leftOpen} onOpenChange={setChatsOpen} className="relative min-h-dvh">
       <AppSidebar
-        onCreate={create}
+        onCreate={() => {
+          setActOpen(false);
+          create();
+        }}
+        onAct={() => setActOpen((value) => !value)}
+        actOpen={actOpen}
         chats={
           <>
             <WorkspaceRail
@@ -943,8 +952,14 @@ export default function Home() {
                 messages: w.messages.length,
               }))}
               currentId={currentId}
-              onSelect={select}
-              onCreate={create}
+              onSelect={(id) => {
+                setActOpen(false);
+                select(id);
+              }}
+              onCreate={() => {
+                setActOpen(false);
+                create();
+              }}
               onDelete={remove}
               onRename={renameSession}
               onArchive={archiveSession}
@@ -1050,22 +1065,26 @@ export default function Home() {
               </div>
             </div>
           )}
-          <ThreadWorkspace
-            workspace={current}
-            analyses={analyses}
-            prevOf={prevOf}
-            planOf={planOf}
-            onOutcome={recordOutcome}
-            onDeleteReport={deleteReport}
-            onRerun={rerun}
-            busy={busy}
-            stage={stage}
-            reasoning={reasoning}
-            composer={composer}
-            mirofish={mirofish}
-            demo={mode === "demo"}
-            onExample={(text) => setDraftPlan(text)}
-          />
+          {actOpen ? (
+            <AgentPanel />
+          ) : (
+            <ThreadWorkspace
+              workspace={current}
+              analyses={analyses}
+              prevOf={prevOf}
+              planOf={planOf}
+              onOutcome={recordOutcome}
+              onDeleteReport={deleteReport}
+              onRerun={rerun}
+              busy={busy}
+              stage={stage}
+              reasoning={reasoning}
+              composer={composer}
+              mirofish={mirofish}
+              demo={mode === "demo"}
+              onExample={(text) => setDraftPlan(text)}
+            />
+          )}
           <div ref={endRef} />
         </main>
       </div>
@@ -1073,8 +1092,13 @@ export default function Home() {
       {/* Below 768px the sidebar is hidden, so these three destinations move to
           the bottom of the screen instead of disappearing entirely. */}
       <MobileBar
-        onNewChat={create}
+        onNewChat={() => {
+          setActOpen(false);
+          create();
+        }}
         onChats={chats.toggle}
+        onAct={() => setActOpen((value) => !value)}
+        actOpen={actOpen}
         onSettings={() => {
           window.location.href = "/settings";
         }}
