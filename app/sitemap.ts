@@ -1,24 +1,34 @@
 import type { MetadataRoute } from "next";
-
-import { sitemapEntries } from "@/lib/arena/routes";
-import { SITE_URL, SNAPSHOT_DATE } from "@/lib/site";
+import { SITE_URL } from "@/lib/site";
 
 /**
- * Every public route, generated from the route inventory rather than typed by
- * hand, so the sitemap cannot drift from what the site actually serves.
+ * Every public route, and nothing else.
  *
- * `lastModified` is the date the content was captured: the source's own date
- * where one is known (blog posts), and the capture date otherwise. Pages with
- * no date of their own are never given "now", which would claim an update
- * that did not happen.
+ * The API routes and `/r/[id]` are excluded on purpose: `/r/<id>` is a shared
+ * report, which is private to whoever holds the link, and listing ids in a
+ * sitemap would publish them. `/settings` is excluded too — it is a
+ * device-local page with nothing to index.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const captured = new Date(`${SNAPSHOT_DATE}T00:00:00Z`);
-
-  return sitemapEntries().map((entry) => ({
-    url: entry.path ? `${SITE_URL}/${entry.path}` : SITE_URL,
-    lastModified: entry.lastModified ? new Date(`${entry.lastModified}T00:00:00Z`) : captured,
-    changeFrequency: entry.changeFrequency,
-    priority: entry.priority,
-  }));
+  const lastModified = new Date();
+  return [
+    {
+      url: SITE_URL,
+      lastModified,
+      changeFrequency: "weekly",
+      priority: 1,
+    },
+    {
+      url: `${SITE_URL}/privacy`,
+      lastModified,
+      changeFrequency: "yearly",
+      priority: 0.3,
+    },
+    {
+      url: `${SITE_URL}/terms`,
+      lastModified,
+      changeFrequency: "yearly",
+      priority: 0.3,
+    },
+  ];
 }
