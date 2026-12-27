@@ -107,8 +107,12 @@ export default function Home() {
   /** The simulation skill, as reported by the server. Off unless it says otherwise. */
   const [mirofish, setMirofish] = useState(false);
   /** The Act harness panel, shown in the workspace in place of the thread.
-   *  One entry point: this screen is the app, and Act is a mode of it. */
+   *  There is no Act button: typing an instruction in the composer routes
+   *  here (the third intent), and picking a chat routes back. */
   const [actOpen, setActOpen] = useState(false);
+  /** The composer-sent goal waiting for the panel. The nonce makes each
+   *  send a fresh run, even when the words repeat. */
+  const [autoGoal, setAutoGoal] = useState<{ text: string; nonce: number } | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [workspaceReadIssue, setWorkspaceReadIssue] = useState<WorkspaceReadIssue | null>(null);
   // Keep workspace writes disabled until hydration confirms the stored list is
@@ -549,7 +553,25 @@ export default function Home() {
   );
 
   /**
-   * Send: one box, two destinations, chosen by the model.
+   * Act: the third destination of the one box.
+   *
+   * The goal lands in the thread as the person's message, the harness panel
+   * opens in the workspace in its place, and the first step is proposed
+   * automatically. When the model finishes, the panel reports back and the
+   * closing summary is appended to the thread, so the run survives leaving
+   * the panel. No button anywhere: the composer is the only entry.
+   */
+  const act = useCallback(
+    (text: string) => {
+      append({ id: newId(), role: "user", text, at: new Date().toISOString() });
+      setActOpen(true);
+      setAutoGoal({ text, nonce: Date.now() });
+    },
+    [append]
+  );
+
+  /**
+   * Send: one box, three destinations, chosen by the model.
    *
    * The composer used to make the person pick Ask or Agent before sending, using
    * a regex to guess a default. Both halves of that were the app's job. Now the
@@ -564,7 +586,7 @@ export default function Home() {
     async (text: string, keep: boolean, effort?: string, files?: MessageFile[]) => {
       if (!current) return;
 
-      let intent: "plan" | "question" = "plan";
+      let intent: "plan" | "question" | "act" = "plan";
       let guessed = true;
       try {
         const response = await fetch("/api/intent", {
@@ -573,8 +595,11 @@ export default function Home() {
           body: JSON.stringify({ text }),
         });
         if (response.ok) {
-          const data = (await response.json()) as { intent?: "plan" | "question"; fallback?: boolean };
-          if (data.intent === "plan" || data.intent === "question") {
+          const data = (await response.json()) as {
+            intent?: "plan" | "question" | "act";
+            fallback?: boolean;
+          };
+          if (data.intent === "plan" || data.intent === "question" || data.intent === "act") {
             intent = data.intent;
             guessed = data.fallback === true;
           }
@@ -584,6 +609,7 @@ export default function Home() {
       }
 
       if (intent === "question") await ask(text, effort, files);
+      else if (intent === "act") act(text);
       else await analyze(text, keep, { effort, files });
 
       // One line on the turn, so the routing is not invisible work. Only shown
@@ -593,11 +619,13 @@ export default function Home() {
         toast.message(
           intent === "question"
             ? "Answered from your workspace. Add a model key in Settings and this decides itself."
-            : "Ran the five passes. Add a model key in Settings and this decides itself."
+            : intent === "act"
+              ? "Acted in your connected apps. Add a model key in Settings and this decides itself."
+              : "Ran the five passes. Add a model key in Settings and this decides itself."
         );
       }
     },
-    [analyze, ask, current]
+    [analyze, ask, act, current]
   );
 
   /** Run a plan again from its latest text, without re-pasting it. */
@@ -940,8 +968,6 @@ export default function Home() {
           setActOpen(false);
           create();
         }}
-        onAct={() => setActOpen((value) => !value)}
-        actOpen={actOpen}
         chats={
           <>
             <WorkspaceRail
@@ -1065,9 +1091,21 @@ export default function Home() {
               </div>
             </div>
           )}
-          {actOpen ? (
-            <AgentPanel />
-          ) : (
+          <div className={actOpen ? undefined : "hidden"}>
+            <AgentPanel
+              autoGoal={autoGoal}
+              onFinish={(summary) =>
+                append({
+                  id: newId(),
+                  role: "assistant",
+                  kind: "answer",
+                  text: `Act finished: ${summary}`,
+                  at: new Date().toISOString(),
+                })
+              }
+            />
+          </div>
+          <div className={actOpen ? "hidden" : undefined}>
             <ThreadWorkspace
               workspace={current}
               analyses={analyses}
@@ -1084,7 +1122,7 @@ export default function Home() {
               demo={mode === "demo"}
               onExample={(text) => setDraftPlan(text)}
             />
-          )}
+          </div>
           <div ref={endRef} />
         </main>
       </div>
@@ -1097,8 +1135,6 @@ export default function Home() {
           create();
         }}
         onChats={chats.toggle}
-        onAct={() => setActOpen((value) => !value)}
-        actOpen={actOpen}
         onSettings={() => {
           window.location.href = "/settings";
         }}

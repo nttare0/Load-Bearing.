@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, MessagesSquare, Plus, Settings2 } from "lucide-react";
+import { MessagesSquare, Plus, Settings2 } from "lucide-react";
 
 /**
  * The bottom bar, for screens too narrow for the sidebar.
@@ -24,16 +24,10 @@ export function MobileBar({
   onNewChat,
   onChats,
   onSettings,
-  onAct,
-  actOpen = false,
 }: {
   onNewChat: () => void;
   onChats: () => void;
   onSettings: () => void;
-  /** Toggles the Act harness panel in the workspace (same single entry
-   *  point as the sidebar's Act item, reached from the bottom bar). */
-  onAct?: () => void;
-  actOpen?: boolean;
 }) {
   return (
     <nav
@@ -47,15 +41,6 @@ export function MobileBar({
       <button type="button" onClick={onChats} className={`${BUTTON} text-ink-3`}>
         <MessagesSquare aria-hidden className="size-[1.125rem]" />
         Chats
-      </button>
-      <button
-        type="button"
-        onClick={onAct}
-        aria-pressed={actOpen}
-        className={`${BUTTON} ${actOpen ? "text-ink-2" : "text-ink-3"}`}
-      >
-        <Bot aria-hidden className="size-[1.125rem]" />
-        Act
       </button>
       <button type="button" onClick={onSettings} className={`${BUTTON} text-ink-3`}>
         <Settings2 aria-hidden className="size-[1.125rem]" />

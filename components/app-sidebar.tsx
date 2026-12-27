@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Bot, FileText, Plus, Scale, Settings2 } from "lucide-react";
+import { FileText, Plus, Scale, Settings2 } from "lucide-react";
 
 import {
   Sidebar,
@@ -28,19 +28,12 @@ import {
 export function AppSidebar({
   chats,
   onCreate,
-  onAct,
-  actOpen = false,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   /** The saved chat list, rendered by the page. */
   chats?: ReactNode;
   /** Starts a new analysis. */
   onCreate: () => void;
-  /** Toggles the Act harness panel inside the workspace. One entry point:
-   *  Act is a mode of this screen, not a route of its own. */
-  onAct?: () => void;
-  /** Whether the Act panel is currently showing. */
-  actOpen?: boolean;
 }) {
   return (
     <Sidebar className="border-r-0" {...props}>
@@ -67,12 +60,6 @@ export function AppSidebar({
 
       <SidebarFooter>
         <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton isActive={actOpen} onClick={onAct} aria-pressed={actOpen}>
-              <Bot />
-              <span>Act</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton asChild>
               <a href="/settings">

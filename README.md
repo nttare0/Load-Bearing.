@@ -249,9 +249,12 @@ rather than aiming the server's fetch at an arbitrary host.
 
 The Act panel in the workspace is the harness: the observe–decide–act loop,
 with a person inside it (`POST /api/agent`, planner in `lib/agent.ts`). There is
-no separate Act route — the sidebar's Act item (and the mobile bar's) toggles the
-panel in place of the thread, so the workspace stays the single entry point and
-analysis and acting share one shell, one sidebar, one set of keys.
+no separate Act route and no Act button — the composer is the only entry. Typing an
+instruction ("send the summary to #general") is routed by the same intent classifier
+that chooses analyse vs ask, lands in the thread as the person's message, and opens
+the panel in the workspace in the thread's place; finishing appends the closing
+summary back into the thread. Analysis and acting share one shell, one sidebar,
+and one set of keys.
 
 1. **Propose.** The model sees the goal, the transcript, and Composio's live
    tool schemas, and proposes one step (`COMPOSIO_SEARCH_TOOLS` first — slugs

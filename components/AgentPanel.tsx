@@ -57,7 +57,17 @@ function readComposioKey(): string {
   }
 }
 
-export function AgentPanel() {
+export function AgentPanel({
+  autoGoal,
+  onFinish,
+}: {
+  /** A goal sent through the composer. A new nonce starts a fresh run and
+   *  proposes its first step automatically. */
+  autoGoal?: { text: string; nonce: number } | null;
+  /** Called with the closing summary when the model finishes a goal, so the
+   *  thread keeps a record of the act run after the panel closes. */
+  onFinish?: (summary: string) => void;
+}) {
   const [goal, setGoal] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [step, setStep] = useState(0);
@@ -96,13 +106,15 @@ export function AgentPanel() {
     setEntries((prev) => [...prev, entry].slice(-40));
   }, []);
 
-  const propose = useCallback(async () => {
-    const cleanGoal = goal.trim();
+  const propose = useCallback(async (goalOverride?: string, entriesOverride?: Entry[], stepOverride?: number) => {
+    const cleanGoal = (goalOverride ?? goal).trim();
+    const baseEntries = entriesOverride ?? entries;
+    const baseStep = stepOverride ?? step;
     if (cleanGoal.length < 10) {
       setError("State the goal as an outcome — “Send the standup summary to #general” — not a topic.");
       return;
     }
-    if (step >= AGENT_MAX_STEPS) {
+    if (baseStep >= AGENT_MAX_STEPS) {
       setError(`The ${AGENT_MAX_STEPS}-step budget for this goal is spent. Start a new goal to reset it.`);
       return;
     }
@@ -117,8 +129,8 @@ export function AgentPanel() {
         body: JSON.stringify({
           action: "propose",
           goal: cleanGoal,
-          step: step + 1,
-          transcript: entries.map(({ kind, text }) => ({ kind, text })),
+          step: baseStep + 1,
+          transcript: baseEntries.map(({ kind, text }) => ({ kind, text })),
         }),
         signal: controller.signal,
       });
@@ -132,6 +144,7 @@ export function AgentPanel() {
 
       if (proposal.kind === "finish") {
         append({ kind: "finish", text: proposal.summary });
+        onFinish?.(proposal.summary);
         setDone(true);
         return;
       }
@@ -150,7 +163,21 @@ export function AgentPanel() {
       setBusy(null);
       abortRef.current = null;
     }
-  }, [goal, step, entries, headers, append]);
+  }, [goal, step, entries, headers, append, onFinish]);
+
+  const lastAutoNonce = useRef(0);
+  useEffect(() => {
+    if (!autoGoal || autoGoal.nonce === lastAutoNonce.current) return;
+    lastAutoNonce.current = autoGoal.nonce;
+    setGoal(autoGoal.text);
+    setEntries([]);
+    setStep(0);
+    setPending(null);
+    setDone(false);
+    setError(null);
+    setAnswer("");
+    void propose(autoGoal.text, [], 0);
+  }, [autoGoal, propose]);
 
   const approve = useCallback(async () => {
     if (!pending || pending.kind !== "tool") return;
@@ -250,7 +277,7 @@ export function AgentPanel() {
         <p className="text-[0.8125rem] leading-[1.5] text-ink-3">
           A bounded harness over your connected apps. The model proposes one step at a
           time, you approve the exact call, and only then does it run — up to{" "}
-          {AGENT_MAX_STEPS} proposals per goal, every one of them in the transcript below.
+          {AGENT_MAX_STEPS} proposals per goal, every one of them in the transcript below. You arrive here by typing the instruction in the composer — like every other message, with no button of its own.
         </p>
         <p className="text-[0.6875rem] text-ink-3">{statusLine}</p>
       </header>
@@ -272,7 +299,7 @@ export function AgentPanel() {
               disabled={busy !== null || pending !== null}
             />
             <div className="flex items-center gap-[0.5rem]">
-              <Button onClick={propose} disabled={busy !== null || pending !== null || done || budgetLeft <= 0}>
+              <Button onClick={() => void propose()} disabled={busy !== null || pending !== null || done || budgetLeft <= 0}>
                 {busy === "proposing" ? <Loader2 aria-hidden className="animate-spin" /> : <Play aria-hidden />}
                 {step === 0 ? "Propose first step" : "Propose next step"}
               </Button>

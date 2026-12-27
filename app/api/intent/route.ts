@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 export const maxDuration = 20;
 
 /**
- * Which path does this message take — plan or question?
+ * Which path does this message take — plan, question, or act?
  *
  * A separate, tiny route rather than a branch inside `/api/analyze`, because the
  * cost profile is different: this is one short call with 16 output tokens, and it

@@ -112,7 +112,7 @@ export function Composer({
         showModel={false}
         headerText=""
         commands={[]}
-        placeholder="Paste a plan, or ask about the one you pasted…"
+        placeholder="Paste a plan, ask about it, or tell it to act — “send the summary to #general”…"
         value={text}
         onValueChange={setText}
         draft={draft}
