@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { ChevronDown, ExternalLink, FlaskConical, Link2, ShieldQuestion } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { ImpactMeter, ScoreBadge, StatusBadge } from "@/components/ConfidenceBadge";
+import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { ImpactMeter, StatusBadge } from "@/components/ConfidenceBadge";
 import { cn } from "@/lib/utils";
 import { bandLabel } from "@/lib/score";
 import type { Claim } from "@/lib/schema";

@@ -16,7 +16,7 @@ import {
 import { ConnectorList, useConnectors } from "@/components/Connectors";
 import { DeleteButton } from "@/components/rare/delete-button";
 import { eraseLocal, formatBytes, localUsage } from "@/lib/erase";
-import { Card, CardTitle, Panel } from "@/components/rail/panels";
+import { Card, CardTitle } from "@/components/rail/panels";
 import { EFFORTS, THINKING, type Effort } from "@/lib/effort";
 import {
   BYOK_STORAGE,

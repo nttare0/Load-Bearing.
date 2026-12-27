@@ -23,12 +23,10 @@ import {
   EMPTY_SETTINGS,
   llmHeaders,
   readSettings,
-  writeSettings,
   type LlmSettings,
 } from "@/lib/byok";
 import { BeamToggle } from "@/components/BeamToggle";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { bandLabel } from "@/lib/score";
 import type { Analysis } from "@/lib/schema";
 import {
   createWorkspace,
@@ -67,7 +65,6 @@ function reportsOf(workspace: Workspace, analyses: Record<string, Analysis>): An
     .map((m) => (m.analysisId ? analyses[m.analysisId] : undefined))
     .filter((a): a is Analysis => Boolean(a));
 }
-const LS_PANEL = "load-bearing:panel-open";
 const LS_RAIL = "load-bearing:rail-open";
 const LS_THINKING = "load-bearing:thinking";
 
@@ -87,23 +84,9 @@ export default function Home() {
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [analyses, setAnalyses] = useState<Record<string, Analysis>>({});
   const [plans, setPlans] = useState<Plan[]>([]);
-  const [panelOpen, setPanelOpen] = useState(true);
-  const [mobilePanel, setMobilePanel] = useState<"sessions" | "workspace" | null>(null);
-  const [wideViewport, setWideViewport] = useState(false);
   const [keep, setKeep] = useState(false);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"demo" | "live" | null>(null);
-  // What the server is actually wired to, for the connectors card. Named from
-  // the health response, never guessed: an absent provider reads as absent.
-  const [tools, setTools] = useState<{
-    model: string | null;
-    storage: string | null;
-    composio: { configured: boolean; host: string } | null;
-  }>({
-    model: null,
-    storage: null,
-    composio: null,
-  });
   /** The simulation skill, as reported by the server. Off unless it says otherwise. */
   const [mirofish, setMirofish] = useState(false);
   /** The Act harness panel, shown in the workspace in place of the thread.
@@ -157,28 +140,11 @@ export default function Home() {
   const [draftPlan, setDraftPlan] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const wide = window.matchMedia("(min-width: 1280px)");
-    const tabletUp = window.matchMedia("(min-width: 768px)");
-    const syncLayout = () => {
-      setWideViewport(wide.matches);
-      if (tabletUp.matches) setMobilePanel(null);
-    };
-    syncLayout();
-    wide.addEventListener("change", syncLayout);
-    tabletUp.addEventListener("change", syncLayout);
-    return () => {
-      wide.removeEventListener("change", syncLayout);
-      tabletUp.removeEventListener("change", syncLayout);
-    };
-  }, []);
-
   // ---- load once, from the browser ----
   useEffect(() => {
     try {
       const stored = localStorage.getItem(LS_ANALYSES);
       if (stored) setAnalyses(JSON.parse(stored) as Record<string, Analysis>);
-      setPanelOpen(localStorage.getItem(LS_PANEL) !== "0");
       setLeftOpen(localStorage.getItem(LS_RAIL) !== "0");
       setLlm(readSettings());
       const savedThinking = localStorage.getItem(LS_THINKING);
@@ -217,11 +183,9 @@ export default function Home() {
         ai?: "configured" | "demo";
         provider?: string;
         storage?: string;
-        composio?: { configured: boolean; host: string } | null;
         skills?: { mirofish?: boolean };
       }) => {
         setMode(data.ai === "configured" ? "live" : "demo");
-        setTools({ model: data.provider ?? null, storage: data.storage ?? null, composio: data.composio ?? null });
         setMirofish(data.skills?.mirofish === true);
       })
       .catch(() => setMode(null));
@@ -233,20 +197,6 @@ export default function Home() {
     () => workspaces.find((w) => w.id === currentId) ?? workspaces[0] ?? null,
     [workspaces, currentId]
   );
-
-  const saveLlm = useCallback((next: LlmSettings) => {
-    setLlm(next);
-    writeSettings(next);
-    // The card and the health line both read `tools`, so re-ask with the new
-    // credential rather than leaving the old model name on screen.
-    fetch("/api/settings", { headers: llmHeaders(next) })
-      .then((r) => r.json())
-      .then((data: { provider?: string | null; ai?: string }) => {
-        setTools((prev) => ({ ...prev, model: data.provider ?? prev.model }));
-        if (data.ai) setMode(data.ai === "configured" ? "live" : "demo");
-      })
-      .catch(() => undefined);
-  }, []);
 
   /** Every model call carries the visitor's key when there is one. */
   const modelHeaders = useMemo(() => llmHeaders(llm), [llm]);
@@ -699,7 +649,6 @@ export default function Home() {
   const select = useCallback((id: string) => {
     setCurrentId(id);
     writeCurrentId(id);
-    setMobilePanel(null);
   }, []);
 
   /**
@@ -711,7 +660,6 @@ export default function Home() {
    * for evidence to land on, so two chats about two plans cannot cross.
    */
   const create = useCallback(() => {
-    setMobilePanel(null);
     /*
      * Pressing New chat twice does not make two chats.
      *
@@ -843,33 +791,6 @@ export default function Home() {
     toast.success("Saved workspaces loaded.");
   }, [commitWorkspaces, currentId]);
 
-  const deleteResource = useCallback(
-    (resourceId: string) => {
-      if (!currentId) return;
-      update(currentId, (workspace) => ({
-        ...workspace,
-        resources: workspace.resources.filter((resource) => resource.id !== resourceId),
-      }));
-      toast.success("Saved item deleted from this workspace.");
-    },
-    [currentId, update]
-  );
-
-  const editClaim = useCallback(
-    (analysisId: string, ref: string, text: string) => {
-      const analysis = analyses[analysisId];
-      if (!analysis) return;
-      const next: Analysis = {
-        ...analysis,
-        updatedAt: new Date().toISOString(),
-        claims: analysis.claims.map((claim) => claim.ref === ref ? { ...claim, claim: text } : claim),
-      };
-      saveAnalyses({ ...analyses, [analysisId]: next });
-      toast.success("Assumption saved in this browser.");
-    },
-    [analyses, saveAnalyses]
-  );
-
   const prevOf = useCallback(
     (analysisId: string) => previousRun(planForRun(plans, analysisId), analyses, analysisId),
     [analyses, plans]
@@ -879,17 +800,6 @@ export default function Home() {
     (analysisId: string) => planForRun(plans, analysisId)?.id,
     [plans]
   );
-
-  const togglePanel = useCallback(() => {
-    setPanelOpen((prev) => {
-      try {
-        localStorage.setItem(LS_PANEL, prev ? "0" : "1");
-      } catch {
-        // Not worth reporting.
-      }
-      return !prev;
-    });
-  }, []);
 
   // Workspace tabs below read only from this session's saved reports and resources.
 
@@ -927,19 +837,6 @@ export default function Home() {
   }, []);
 
 
-  // Escape closes the panel, as it would a drawer anywhere else.
-  useEffect(() => {
-    if (!panelOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPanelOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [panelOpen]);
-
-  // The latest report is what the rail describes. It is the same object the
-  // thread renders, so the two can never disagree.
-  const latest = current ? reportsOf(current, analyses).at(-1) : undefined;
   const threaded = Boolean(current && current.messages.length > 0);
 
   // What the top bar says: `New chat` while it is one, the chat's name after.
@@ -981,10 +878,6 @@ export default function Home() {
               onSelect={(id) => {
                 setActOpen(false);
                 select(id);
-              }}
-              onCreate={() => {
-                setActOpen(false);
-                create();
               }}
               onDelete={remove}
               onRename={renameSession}

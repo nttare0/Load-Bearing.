@@ -445,7 +445,6 @@ components/
   RunDiff               what moved since the previous run of this plan
   ProgressPanel         "what you learned" — coverage, broken claims, verdict
   Report                tabs, counts, exports, pre-mortem
-  PlanInput             paste / upload / URL
   charts/               Bklit UI, vendored (see Charts)
 tests/rules.test.ts     the honesty rules, as tests
 supabase/schema.sql     the one table

@@ -7,8 +7,7 @@ import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ClaimCard } from "@/components/ClaimCard";
 import { DependencyGraph } from "@/components/DependencyGraph";
 import { PriorityChart } from "@/components/PriorityChart";
@@ -22,7 +21,6 @@ import { downloadPdf } from "@/lib/pdf";
 import { bandLabel } from "@/lib/score";
 import { verdictOf } from "@/lib/verdict";
 import type { Analysis, Claim } from "@/lib/schema";
-import { cn } from "@/lib/utils";
 
 type Props = {
   analysis: Analysis;

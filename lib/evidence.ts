@@ -1,7 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { generateStructured } from "./gemini";
 import { EvidenceItemSchema, type EvidenceItem } from "./schema";
 import { client, MODEL, provider } from "./ai";
 

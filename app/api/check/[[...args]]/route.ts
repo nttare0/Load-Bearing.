@@ -44,7 +44,7 @@ a home kitchen. Customers will prepay monthly, so we do not need working capital
 The founder has cooked professionally for three years and has 900 Instagram followers.`;
 
 export async function GET(
-  request: Request,
+  _request: Request,
   context: { params: Promise<{ args?: string[] }> }
 ) {
   /**

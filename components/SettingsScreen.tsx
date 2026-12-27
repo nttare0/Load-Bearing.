@@ -38,10 +38,17 @@ export function SettingsScreen() {
     // the key that will actually be used — not the deployment's.
     fetch("/api/settings", { headers: llmHeaders(saved) })
       .then((r) => r.json())
-      .then((data: { ai?: "configured" | "demo"; provider?: string | null; model?: string | null; storage?: string | null }) => {
+      .then((data: {
+        ai?: "configured" | "demo";
+        provider?: string | null;
+        model?: string | null;
+        storage?: string | null;
+        composio?: { configured: boolean; host: string } | null;
+      }) => {
         setMode(data.ai === "configured" ? "live" : "demo");
         setModel(data.model ?? data.provider ?? null);
         setStorage(data.storage ?? null);
+        setComposio(data.composio ?? null);
       })
       .catch(() => setMode(null));
   }, []);
