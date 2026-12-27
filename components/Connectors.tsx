@@ -1,12 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  CalendarDays,
+  Check,
+  CircleCheck,
+  FileText,
+  FolderOpen,
+  Layers,
+  Mail,
+  NotebookPen,
+  Plus,
+  Presentation,
+  Search,
+  Table2,
+  type LucideIcon,
+} from "lucide-react";
 import { markFor, markForProvider, type MarkName } from "@/components/icons/marks";
 
 /**
  * A connection, as a fact rather than a claim.
  *
- * `on` is what lights the dot, and it must come from something the app can
+ * `on` is what earns the check, and it must come from something the app can
  * actually observe — the repo link it ships, the host it is served from, a key
  * the server reported. A row that guesses is worse than a row that is grey.
  */
@@ -25,66 +40,149 @@ export type Connector = {
 };
 
 /**
- * The connectors card, in the reference's shape: one row per connection, a mark,
- * a name, a detail, and a dot that is lit only when the connection is real.
- *
- * It is a plain list so it can be used anywhere — the right rail today, an
- * about page or a settings sheet tomorrow. Nothing here reads the network; the
- * caller passes what it knows.
+ * Apps Composio Connect can put behind the harness, presented the way
+ * connector pickers usually are: a card, a name, one honest line about
+ * what connecting it buys. Connecting itself happens through Act — the
+ * "+" sends "Connect X" to the composer, where the planner proposes the
+ * connection step against live schemas and the person approves it.
  */
-export function ConnectorList({
+export type ComposioApp = { slug: string; name: string; blurb: string; icon: LucideIcon };
+
+export const COMPOSIO_APPS: ComposioApp[] = [
+  { slug: "drive", name: "Drive", blurb: "Find and manage files in Google Drive.", icon: FolderOpen },
+  { slug: "googledocs", name: "Docs", blurb: "Create, read, and edit Google Docs.", icon: FileText },
+  { slug: "notion", name: "Notion", blurb: "Look up your documents.", icon: NotebookPen },
+  { slug: "gmail", name: "Gmail", blurb: "Connect your email account.", icon: Mail },
+  { slug: "linear", name: "Linear", blurb: "Track issues, projects, and cycles.", icon: Layers },
+  { slug: "googlecalendar", name: "Calendar", blurb: "Connect your Google Calendar.", icon: CalendarDays },
+  { slug: "googleslides", name: "Slides", blurb: "Read and edit slides in your presentations.", icon: Presentation },
+  { slug: "googlesheets", name: "Sheets", blurb: "Read, edit, and format your spreadsheets.", icon: Table2 },
+];
+
+const CARD_CLASS =
+  "flex min-h-[6.25rem] flex-col gap-[0.375rem] rounded-[0.625rem] border border-[var(--to-border)] bg-[var(--to-surface)] p-[0.875rem] transition-colors hover:border-[var(--to-border-strong)]";
+
+/**
+ * The connectors section, as a searchable card grid.
+ *
+ * Two kinds of card, kept visually distinct because they are different
+ * kinds of fact:
+ *
+ *   - Deployment connectors (the `useConnectors` list) are states this
+ *     server reported. A connected one earns the green check; there is no
+ *     toggle, because there is nothing a visitor can toggle — the repo,
+ *     the host, the key and the store are the operator's facts.
+ *   - Composio apps are connectable on demand. Their "+" does not flip a
+ *     local switch pretending to connect anything: it hands the goal to
+ *     the composer ("Connect Gmail to my apps"), where the harness
+ *     proposes the real connection step for approval. Until then their
+ *     state here is honestly unknown, so no check is drawn.
+ *
+ * Nothing here reads the network; the caller passes what it knows.
+ */
+export function ConnectorCards({
   connectors,
-  note = "Connected apps are read from the server, not assumed.",
-  className = "",
+  onConnectApp,
+  note,
 }: {
   connectors: Connector[];
+  onConnectApp?: (app: ComposioApp) => void;
   note?: string | null;
-  className?: string;
 }) {
-  return (
-    <div className={className}>
-      <ul className="border-t border-[var(--to-border)] py-[0.1875rem]">
-        {connectors.map((connector) => {
-          const Mark = markFor(connector.mark ?? markForProvider(connector.id));
-          return (
-            <li
-              key={connector.id}
-              title={connector.role}
-              className="flex items-center gap-[0.5rem] px-[0.625rem] py-[0.3125rem]"
-            >
-              <span className="flex size-4 shrink-0 items-center justify-center text-ink-2">
-                <Mark size={14} />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-ink-2">
-                {connector.label}
-              </span>
-              {/* The detail is the fact; the role is the caption. Two lines would
-                  make four connectors taller than the card above them. */}
-              <span className="shrink-0 text-right">
-                <span className="block text-[0.6875rem] leading-[1.3] text-ink-2">
-                  {connector.detail}
-                </span>
-                <span className="block text-[0.5625rem] leading-[1.3] text-ink-3">
-                  {connector.role}
-                </span>
-              </span>
-              <span
-                aria-label={connector.on ? `${connector.label} connected` : `${connector.label} not connected`}
-                title={connector.on ? `${connector.label} connected` : `${connector.label} not connected`}
-                className={`size-[0.375rem] shrink-0 rounded-full ${
-                  connector.on ? "bg-[var(--to-success)]" : "border border-[var(--to-border-strong)]"
-                }`}
-              />
-            </li>
-          );
-        })}
-      </ul>
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const matches = (text: string) => !q || text.toLowerCase().includes(q);
 
-      {note && (
-        <p className="border-t border-[var(--to-border)] px-[0.625rem] py-[0.3125rem] text-[0.6875rem] leading-[1.4] text-ink-3">
-          {note}
+  const visibleConnectors = useMemo(
+    () => connectors.filter((c) => matches(`${c.label} ${c.role} ${c.detail}`)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [connectors, q]
+  );
+  const visibleApps = useMemo(
+    () => COMPOSIO_APPS.filter((a) => matches(`${a.name} ${a.blurb}`)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [q]
+  );
+  const empty = visibleConnectors.length === 0 && visibleApps.length === 0;
+
+  return (
+    <div className="flex flex-col gap-[0.75rem]">
+      <div className="relative">
+        <Search
+          aria-hidden
+          className="pointer-events-none absolute left-[0.625rem] top-1/2 size-4 -translate-y-1/2 text-ink-3"
+        />
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search connectors"
+          aria-label="Search connectors"
+          className="h-[2.5rem] w-full rounded-[0.5rem] border border-[var(--to-border)] bg-[var(--to-surface-2)] pl-[2.25rem] pr-[0.625rem] text-[0.8125rem] text-foreground outline-none placeholder:text-ink-3 focus:border-[var(--to-border-strong)]"
+        />
+      </div>
+
+      {empty ? (
+        <p className="text-[0.8125rem] text-ink-3">
+          No connectors match “{query.trim()}”.
         </p>
+      ) : (
+        <div className="grid grid-cols-1 gap-[0.75rem] sm:grid-cols-2">
+          {visibleConnectors.map((connector) => {
+            const Mark = markFor(connector.mark ?? markForProvider(connector.id));
+            return (
+              <div key={connector.id} title={connector.role} className={CARD_CLASS}>
+                <div className="flex items-start justify-between gap-[0.5rem]">
+                  <span className="flex size-5 items-center justify-center text-ink-2">
+                    <Mark size={18} />
+                  </span>
+                  {connector.on ? (
+                    <CircleCheck
+                      aria-label={`${connector.label} connected`}
+                      className="size-[1.125rem] shrink-0 text-[var(--to-success)]"
+                    />
+                  ) : (
+                    <span
+                      aria-label={`${connector.label} not connected`}
+                      className="mt-[0.3125rem] size-[0.375rem] shrink-0 rounded-full border border-[var(--to-border-strong)]"
+                    />
+                  )}
+                </div>
+                <p className="flex items-center gap-[0.25rem] text-[0.9375rem] font-medium text-foreground">
+                  {connector.label}
+                  {connector.on && (
+                    <Check aria-hidden className="size-3 shrink-0 text-[var(--to-success)]" />
+                  )}
+                </p>
+                <p className="text-[0.8125rem] leading-[1.45] text-ink-3">{connector.detail}</p>
+              </div>
+            );
+          })}
+
+          {visibleApps.map((app) => {
+            const Icon = app.icon;
+            return (
+              <div key={app.slug} className={CARD_CLASS}>
+                <div className="flex items-start justify-between gap-[0.5rem]">
+                  <Icon aria-hidden className="size-5 text-ink-2" />
+                  <button
+                    type="button"
+                    onClick={() => onConnectApp?.(app)}
+                    aria-label={`Connect ${app.name}`}
+                    title={`Connect ${app.name}`}
+                    className="-mr-[0.25rem] -mt-[0.25rem] rounded-full p-[0.25rem] text-ink-3 transition-colors hover:bg-[var(--to-surface-2)] hover:text-foreground"
+                  >
+                    <Plus aria-hidden className="size-[1.125rem]" />
+                  </button>
+                </div>
+                <p className="text-[0.9375rem] font-medium text-foreground">{app.name}</p>
+                <p className="text-[0.8125rem] leading-[1.45] text-ink-3">{app.blurb}</p>
+              </div>
+            );
+          })}
+        </div>
       )}
+
+      {note && <p className="text-[0.6875rem] leading-[1.55] text-ink-3">{note}</p>}
     </div>
   );
 }

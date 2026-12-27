@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { SettingsPage } from "@/components/SettingsPage";
+import type { ComposioApp } from "@/components/Connectors";
 import { readSettings, llmHeaders, writeSettings, type LlmSettings, type LlmSettings as Settings } from "@/lib/byok";
 import { DEFAULT_EFFORT, isEffort, type Effort } from "@/lib/effort";
 
@@ -53,6 +54,24 @@ export function SettingsScreen() {
       .catch(() => setMode(null));
   }, []);
 
+  /**
+   * "+" on a connectors card. Settings has no harness of its own, so the
+   * connect goal is handed to the workspace — the one entry point — which
+   * picks it up on load and routes it through the composer pipeline's Act
+   * destination, approvals included.
+   */
+  const connectApp = (app: ComposioApp) => {
+    try {
+      window.localStorage.setItem(
+        "load-bearing:pending-goal",
+        JSON.stringify({ text: `Connect ${app.name} to my apps`, nonce: Date.now() })
+      );
+    } catch {
+      // A blocked store still leaves the composer itself one line away.
+    }
+    window.location.href = "/";
+  };
+
   const saveLlm = (next: Settings) => {
     setLlm(next);
     writeSettings(next);
@@ -83,6 +102,7 @@ export function SettingsScreen() {
         model={model}
         storage={storage}
         composio={composio}
+        onConnectApp={connectApp}
         thinking={thinking}
         onThinking={chooseThinking}
         onErased={() => {

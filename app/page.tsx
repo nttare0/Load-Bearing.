@@ -96,6 +96,9 @@ export default function Home() {
   /** The composer-sent goal waiting for the panel. The nonce makes each
    *  send a fresh run, even when the words repeat. */
   const [autoGoal, setAutoGoal] = useState<{ text: string; nonce: number } | null>(null);
+  /** A goal handed over from Settings ("+ Connect Gmail"), picked up and
+   *  cleared on load, then run through the same Act destination. */
+  const pendingGoalRef = useRef<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [workspaceReadIssue, setWorkspaceReadIssue] = useState<WorkspaceReadIssue | null>(null);
   // Keep workspace writes disabled until hydration confirms the stored list is
@@ -147,6 +150,16 @@ export default function Home() {
       if (stored) setAnalyses(JSON.parse(stored) as Record<string, Analysis>);
       setLeftOpen(localStorage.getItem(LS_RAIL) !== "0");
       setLlm(readSettings());
+      const pendingGoal = localStorage.getItem("load-bearing:pending-goal");
+      if (pendingGoal) {
+        localStorage.removeItem("load-bearing:pending-goal");
+        try {
+          const text = (JSON.parse(pendingGoal) as { text?: unknown }).text;
+          if (typeof text === "string" && text.trim()) pendingGoalRef.current = text;
+        } catch {
+          // A malformed handoff is dropped, not routed anywhere.
+        }
+      }
       const savedThinking = localStorage.getItem(LS_THINKING);
       if (savedThinking === "quick" || savedThinking === "think" || savedThinking === "deep") {
         setThinking(savedThinking);
@@ -519,6 +532,15 @@ export default function Home() {
     },
     [append]
   );
+
+  // A goal handed over from Settings lands through the same destination,
+  // once hydration has somewhere to append it.
+  useEffect(() => {
+    if (!hydrated || !currentId || !pendingGoalRef.current) return;
+    const goalText = pendingGoalRef.current;
+    pendingGoalRef.current = null;
+    act(goalText);
+  }, [hydrated, currentId, act]);
 
   /**
    * Send: one box, three destinations, chosen by the model.

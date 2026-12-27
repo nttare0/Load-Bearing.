@@ -13,7 +13,7 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-import { ConnectorList, useConnectors } from "@/components/Connectors";
+import { ConnectorCards, useConnectors, type ComposioApp } from "@/components/Connectors";
 import { DeleteButton } from "@/components/rare/delete-button";
 import { eraseLocal, formatBytes, localUsage } from "@/lib/erase";
 import { Card, CardTitle } from "@/components/rail/panels";
@@ -59,6 +59,7 @@ export function SettingsPage({
   model,
   storage,
   composio,
+  onConnectApp,
   thinking,
   onThinking,
   onErased,
@@ -69,6 +70,8 @@ export function SettingsPage({
   model: string | null;
   storage: string | null;
   composio?: { configured: boolean; host: string } | null;
+  /** "+" on a Composio app card. The screen hands the goal to the composer. */
+  onConnectApp?: (app: ComposioApp) => void;
   thinking: Effort;
   onThinking: (effort: Effort) => void;
   /** Called after everything local is gone, so the workspace can reset. */
@@ -456,15 +459,20 @@ export function SettingsPage({
             </span>
           </CardTitle>
 
-          <ConnectorList connectors={connectors} />
-
-          {/* One sentence about storage, which no connector row can say: it is
-              about the reports, not about the connection. */}
-          <p className="border-t border-[var(--to-border)] px-[0.75rem] py-[0.5rem] text-[0.6875rem] leading-[1.55] text-ink-3">
-            {storage === "supabase"
-              ? "Supabase is on, so a report you choose to keep is stored on the server and reachable from another device."
-              : "Supabase is off in this deployment, so nothing you paste leaves this browser — reports live here until you clear them."}
-          </p>
+          <div className="px-[0.75rem] py-[0.625rem]">
+            <p className="mb-[0.75rem] text-[0.8125rem] leading-[1.5] text-ink-3">
+              Connect services so Load-Bearing can use them when you ask it to act.
+            </p>
+            <ConnectorCards
+              connectors={connectors}
+              onConnectApp={onConnectApp}
+              note={
+                composio?.configured
+                  ? "Choosing + on an app sends “Connect it” to the composer, where the harness proposes the real connection step for your approval. The checks above are this deployment's own facts, read from the server."
+                  : "App connections need a Composio key: paste your ck_… key in the Act panel (type any instruction in the composer to reach it), or ask the operator to set one on this deployment. The checks above are this deployment's own facts, read from the server."
+              }
+            />
+          </div>
         </Card>
 
         {/* ---- delete everything ------------------------------------------- */}
