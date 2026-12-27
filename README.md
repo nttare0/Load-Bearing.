@@ -232,7 +232,7 @@ OAuth link to approve in a browser; the connection then persists.
 
 | | |
 |---|---|
-| **Where it is wired** | `lib/composio.ts`; reported by `/api/health` and `/api/settings`, shown as the **Composio** row in Settings → Connectors |
+| **Where it is wired** | `lib/composio.ts`; reported by `/api/health` and `/api/settings`, shown as the **Composio** card in Settings → Connectors |
 | **When it is on** | Only when `COMPOSIO_CONSUMER_API_KEY` is set (a `ck_…` consumer key from the Composio dashboard). No key, grey row, nothing leaves the server |
 | **How it is proven** | `/api/health?check=composio` runs a real MCP handshake (`initialize`, then `tools/list`) server-side. "Configured" is the setting; the check is the answer |
 | **What it can do** | Act mode (below): a bounded, human-approved agent loop over the connected apps. And nothing Composio returns may ever enter a claim's `evidence` — tool output is data, not a source |
