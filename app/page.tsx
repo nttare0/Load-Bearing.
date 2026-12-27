@@ -94,9 +94,14 @@ export default function Home() {
   const [mode, setMode] = useState<"demo" | "live" | null>(null);
   // What the server is actually wired to, for the connectors card. Named from
   // the health response, never guessed: an absent provider reads as absent.
-  const [tools, setTools] = useState<{ model: string | null; storage: string | null }>({
+  const [tools, setTools] = useState<{
+    model: string | null;
+    storage: string | null;
+    composio: { configured: boolean; host: string } | null;
+  }>({
     model: null,
     storage: null,
+    composio: null,
   });
   /** The simulation skill, as reported by the server. Off unless it says otherwise. */
   const [mirofish, setMirofish] = useState(false);
@@ -204,10 +209,11 @@ export default function Home() {
         ai?: "configured" | "demo";
         provider?: string;
         storage?: string;
+        composio?: { configured: boolean; host: string } | null;
         skills?: { mirofish?: boolean };
       }) => {
         setMode(data.ai === "configured" ? "live" : "demo");
-        setTools({ model: data.provider ?? null, storage: data.storage ?? null });
+        setTools({ model: data.provider ?? null, storage: data.storage ?? null, composio: data.composio ?? null });
         setMirofish(data.skills?.mirofish === true);
       })
       .catch(() => setMode(null));

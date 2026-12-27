@@ -58,6 +58,7 @@ export function SettingsPage({
   mode,
   model,
   storage,
+  composio,
   thinking,
   onThinking,
   onErased,
@@ -67,6 +68,7 @@ export function SettingsPage({
   mode: "demo" | "live" | null;
   model: string | null;
   storage: string | null;
+  composio?: { configured: boolean; host: string } | null;
   thinking: Effort;
   onThinking: (effort: Effort) => void;
   /** Called after everything local is gone, so the workspace can reset. */
@@ -93,7 +95,7 @@ export function SettingsPage({
     draft.provider !== settings.provider ||
     draft.remember !== settings.remember;
 
-  const connectors = useConnectors({ mode, model, storage });
+  const connectors = useConnectors({ mode, model, storage, composio });
 
   const save = () => {
     onChange({ ...draft, key: draft.key.trim() });

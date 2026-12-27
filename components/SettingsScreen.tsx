@@ -25,6 +25,7 @@ export function SettingsScreen() {
   const [mode, setMode] = useState<"demo" | "live" | null>(null);
   const [model, setModel] = useState<string | null>(null);
   const [storage, setStorage] = useState<string | null>(null);
+  const [composio, setComposio] = useState<{ configured: boolean; host: string } | null>(null);
 
   useEffect(() => {
     const saved = readSettings();
@@ -74,6 +75,7 @@ export function SettingsScreen() {
         mode={mode}
         model={model}
         storage={storage}
+        composio={composio}
         thinking={thinking}
         onThinking={chooseThinking}
         onErased={() => {

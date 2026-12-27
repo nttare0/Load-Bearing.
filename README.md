@@ -113,6 +113,9 @@ ANTHROPIC_MODEL=              # optional, defaults to claude-sonnet-4-6
 
 SUPABASE_URL=                 # optional: enables saved reports + share links
 SUPABASE_SERVICE_ROLE_KEY=    # server-side only, never exposed to the browser
+
+COMPOSIO_CONSUMER_API_KEY=    # optional: ck_… consumer key, enables the Composio connector
+COMPOSIO_MCP_URL=             # optional: defaults to https://connect.composio.dev/mcp
 ```
 
 Storage is optional. Run [`supabase/schema.sql`](supabase/schema.sql) once in the Supabase SQL editor to create
@@ -216,6 +219,31 @@ produce, and the least flattering.
 Plans live in `lib/plans.ts` (browser storage, like workspaces). The server still
 stores single analyses and knows nothing about plan identity — a shared link
 shows one run, not a history the reader cannot verify.
+
+## Composio Connect: the apps connector
+
+[Composio Connect](https://connect.composio.dev/mcp) is a hosted MCP server that puts
+1,500+ apps — Gmail, Notion, Slack, GitHub, Linear, HubSpot, Strava — behind one
+endpoint and seven meta-tools (`COMPOSIO_SEARCH_TOOLS`, `COMPOSIO_GET_TOOL_SCHEMAS`,
+`COMPOSIO_MULTI_EXECUTE_TOOL`, `COMPOSIO_MANAGE_CONNECTIONS`,
+`COMPOSIO_WAIT_FOR_CONNECTIONS`, `COMPOSIO_REMOTE_WORKBENCH`,
+`COMPOSIO_REMOTE_BASH_TOOL`). The first time an app is needed, Composio issues an
+OAuth link to approve in a browser; the connection then persists.
+
+| | |
+|---|---|
+| **Where it is wired** | `lib/composio.ts`; reported by `/api/health` and `/api/settings`, shown as the **Composio** row in Settings → Connectors |
+| **When it is on** | Only when `COMPOSIO_CONSUMER_API_KEY` is set (a `ck_…` consumer key from the Composio dashboard). No key, grey row, nothing leaves the server |
+| **How it is proven** | `/api/health?check=composio` runs a real MCP handshake (`initialize`, then `tools/list`) server-side. "Configured" is the setting; the check is the answer |
+| **What it cannot do (yet)** | Execute tools. Nothing here calls `COMPOSIO_MULTI_EXECUTE_TOOL` — writing into someone's accounts wants an approval surface first, the same rule that keeps model-proposed deletions behind a person. And nothing Composio returns may ever enter a claim's `evidence` |
+
+The key travels as the `x-consumer-api-key` header, server-side only, and is
+scrubbed out of every error before it is shown. It is **not** the platform
+`COMPOSIO_API_KEY` the Composio SDK uses — the two are not interchangeable, so a
+platform key in `COMPOSIO_API_KEY` is ignored unless it carries the `ck_` prefix.
+`COMPOSIO_MCP_URL` may override the endpoint, but only to an `https` URL on a
+`composio.dev` host; anything else falls back to `https://connect.composio.dev/mcp`
+rather than aiming the server's fetch at an arbitrary host.
 
 ## MiroFish: simulation as research, never as evidence
 

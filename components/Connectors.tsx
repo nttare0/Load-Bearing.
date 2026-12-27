@@ -97,10 +97,15 @@ export function useConnectors({
   mode,
   model,
   storage,
+  composio,
 }: {
   mode: "demo" | "live" | null;
   model: string | null;
   storage: string | null;
+  /** Composio Connect, as the server reported it: a key is configured, and
+   *  at which host. Null until asked. Configured is the setting, not a live
+   *  answer — `/api/health?check=composio` runs the actual MCP handshake. */
+  composio?: { configured: boolean; host: string } | null;
 }): Connector[] {
   // Read after mount, so the server's HTML and the client's first render agree.
   const [host, setHost] = useState<string | null>(null);
@@ -131,6 +136,19 @@ export function useConnectors({
       detail: mode === "live" ? "live" : mode === "demo" ? "no key" : "not checked",
       on: mode === "live",
       mark: markForProvider(model),
+    },
+    // Composio Connect: one MCP endpoint (connect.composio.dev/mcp) in front
+    // of the connected apps. Lit only when the deployment holds a consumer
+    // key — the row never claims Composio answered, because nothing here
+    // asked it. Simple Icons has no Composio drawing, so the plug stands in
+    // rather than an invented mark.
+    {
+      id: "composio",
+      label: "Composio",
+      role: "apps · MCP",
+      detail: !composio ? "not checked" : composio.configured ? composio.host : "no key",
+      on: Boolean(composio?.configured),
+      mark: "generic",
     },
     // Lit for either real state: this device's browser storage is always in
     // use, and "supabase" is reported only after the server reached the

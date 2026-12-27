@@ -19,14 +19,16 @@ export function ConnectorRail({
   mode,
   model,
   storage,
+  composio,
   llmKey,
 }: {
   mode: "demo" | "live" | null;
   model: string | null;
   storage: string | null;
+  composio?: { configured: boolean; host: string } | null;
   llmKey: boolean;
 }) {
-  const connectors = useConnectors({ mode, model, storage });
+  const connectors = useConnectors({ mode, model, storage, composio });
 
   return (
     <Card>
