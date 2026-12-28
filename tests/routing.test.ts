@@ -34,6 +34,12 @@ test("a bare topic phrase is a question, not a plan to reject", async () => {
   assert.equal(data.intent, "question");
 });
 
+test("a bare follow-up like \"check again\" is a question, not an act", async () => {
+  const response = await intentPOST(intentRequest("check again"));
+  const data = (await response.json()) as { intent?: string };
+  assert.equal(data.intent, "question");
+});
+
 test("a short instruction to another app is still an act", async () => {
   const response = await intentPOST(intentRequest("Send the standup summary to #general"));
   const data = (await response.json()) as { intent?: string };

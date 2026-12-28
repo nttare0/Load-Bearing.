@@ -63,7 +63,15 @@ export const PLAN_MIN_LENGTH = 40;
  * check…") does not stop an instruction being one.
  */
 const ACT_START =
-  /^(?:please\s+|can you\s+|could you\s+)?(send|post|create|add|delete|remove|update|schedule|book|email|message|remind|fetch|check|list|connect)\b/i;
+  /^(?:please\s+|can you\s+|could you\s+)?(send|post|create|add|delete|remove|update|schedule|book|email|message|remind|fetch|check|list|connect)\b\s*(.*)$/i;
+
+/**
+ * Trailing filler that is not an object: "check again" asks for nothing in
+ * particular to be checked. A bare verb plus filler is a follow-up, not an
+ * instruction — "connect Slack" names something to connect, "check again"
+ * does not name anything to check.
+ */
+const TRAILING_FILLER = /(?:^|\s)(?:again|please|now)\s*$/i;
 
 /** How a conversation opens. Short ones only: a long message that begins
  *  "Hi team," goes on to say something, and that something decides. */
@@ -81,7 +89,14 @@ const GREETING_START = /^(hi|hy|hiya|hello|hey|good morning|good afternoon|good 
 export function shortcutIntent(text: string): Intent | null {
   const trimmed = text.trim();
   if (!trimmed) return null;
-  if (ACT_START.test(trimmed)) return "act";
+  const actMatch = ACT_START.exec(trimmed);
+  if (actMatch) {
+    const rest = (actMatch[2] ?? "").trim().replace(TRAILING_FILLER, "").trim();
+    if (rest) return "act";
+    // A bare verb with only filler after it ("check again") falls through:
+    // under PLAN_MIN_LENGTH it is conversation, and over it the classifier
+    // gets the final word.
+  }
   if (trimmed.length < PLAN_MIN_LENGTH) return "question";
   return null;
 }

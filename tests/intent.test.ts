@@ -52,6 +52,11 @@ test("the shortcut layer decides acts and short messages without a model", () =>
   assert.equal(shortcutIntent("We will charge 45,000 RWF a month for every rider on the platform."), null);
   assert.equal(shortcutIntent(""), null);
   assert.equal(guessIntent("please send the standup summary to #general"), "act");
+  // A bare verb plus filler names nothing to act on: a follow-up, not an
+  // instruction. "connect Slack" names its object and stays an act.
+  assert.equal(guessIntent("check again"), "question");
+  assert.equal(shortcutIntent("please check again"), "question");
+  assert.equal(shortcutIntent("connect Slack"), "act");
 });
 
 test("a long message is a plan even with a question mark", () => {
