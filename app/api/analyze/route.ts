@@ -1,5 +1,6 @@
 import { runPipeline } from "@/lib/pipeline";
 import { hasApiKey, providerName } from "@/lib/ai";
+import { PLAN_MIN_LENGTH } from "@/lib/intent";
 import { providerLabel } from "@/lib/byok";
 import { NOT_A_PLAN_RESPONSE } from "@/lib/prompts";
 import { saveAnalysis } from "@/lib/store";
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
   // environment default rather than failing the run.
   const thinkingLevel = thinkingFor(body.effort);
 
-  if (text.length < 40) {
+  if (text.length < PLAN_MIN_LENGTH) {
     return Response.json({ error: NOT_A_PLAN_RESPONSE }, { status: 400 });
   }
   if (text.length > MAX_INPUT) {

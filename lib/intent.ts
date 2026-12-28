@@ -17,6 +17,14 @@
  * fallback when there is no key (demo mode) or the classifier call fails, and in
  * tests. It is a safety net, not the router.
  *
+ * One part of the decision is not the model's at all, and never was safe to
+ * leave to a guess: anything shorter than the shortest acceptable plan
+ * (`PLAN_MIN_LENGTH`, the same bound `/api/analyze` enforces) cannot be
+ * appraised, so routing it to "plan" only earns the person an error turn for
+ * saying hello. Short messages are conversation — "question" — unless they
+ * are plainly instructions to act. `shortcutIntent` says so deterministically,
+ * and both the fallback and the route apply it before anything else.
+ *
  * A third destination joined the first two: "act" — carry something out in
  * the person's connected apps (the harness in lib/agent.ts). It is still one
  * box and still the model's call: no Act button, no mode switch. The panel
@@ -28,8 +36,8 @@ export type Intent = "plan" | "question" | "act";
 /** One line, so the classifier cannot wander off into an explanation. */
 export const INTENT_PROMPT = `You label a single message sent to a plan-analysis tool. Answer with exactly one word.
 
-- "plan" — the message states an intention, a decision, a strategy, or a course of action. It asserts things about the world that could be wrong: a number, a date, a market, a cost, a customer, a capability.
-- "question" — the message asks for information. It wants an answer, not an appraisal: about a report already in the workspace, about a concept, or about what to do next.
+- "plan" — the message states an intention, a decision, a strategy, or a course of action. It asserts things about the world that could be wrong: a number, a date, a market, a cost, a customer, a capability. A plan must assert something checkable or describe a course of action with substance; merely naming a topic is not a plan.
+- "question" — the message wants an answer or a conversation, not an appraisal: it asks for information about a report already in the workspace, about a concept, or about what to do next. Greetings and small talk ("hi", "thanks", "how are you") are questions. So are short fragments and topic phrases that assert nothing — "building an agent harness", "ideas for pricing" — where the person is opening a conversation or naming a topic to talk about.
 - "act" — the message asks for something to be done or fetched now in the person's connected apps or outside services: send, post, create, update, delete, schedule, or check their mail, calendar, messages or documents. The outcome is an action or a retrieval in another app — not an analysis, not an answer from this workspace.
 
 A message that asks a question about a plan it also describes is a "question". A request to carry the plan out ("send this to #general", "make a ticket for it") is "act".
@@ -42,21 +50,56 @@ export function intentSample(text: string, limit = 600): string {
 }
 
 /**
+ * The shortest message `/api/analyze` will appraise. One bound, two users:
+ * the analyze route refuses below it, and the router below treats below it
+ * as conversation rather than sending it there to be refused.
+ */
+export const PLAN_MIN_LENGTH = 40;
+
+/**
+ * Imperatives aimed at other apps. Deliberately narrow: this is the rule
+ * layer, and a plan that opens with "Send our riders…" deserves the
+ * classifier, not this net. A polite opener ("please send…", "can you
+ * check…") does not stop an instruction being one.
+ */
+const ACT_START =
+  /^(?:please\s+|can you\s+|could you\s+)?(send|post|create|add|delete|remove|update|schedule|book|email|message|remind|fetch|check|list|connect)\b/i;
+
+/** How a conversation opens. Short ones only: a long message that begins
+ *  "Hi team," goes on to say something, and that something decides. */
+const GREETING_START = /^(hi|hy|hiya|hello|hey|good morning|good afternoon|good evening|thanks|thank you|ok|okay|yes|no|yo)\b/i;
+
+/**
+ * The part of routing that needs no model.
+ *
+ * Act commands are acts at any length — "connect Slack" is twelve words of
+ * pure instruction. Everything else under `PLAN_MIN_LENGTH` is a question:
+ * the plan route would refuse it, and an answer (or a short conversation) is
+ * strictly better than an error turn for saying hello. Longer messages
+ * return null and the classifier decides.
+ */
+export function shortcutIntent(text: string): Intent | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  if (ACT_START.test(trimmed)) return "act";
+  if (trimmed.length < PLAN_MIN_LENGTH) return "question";
+  return null;
+}
+
+/**
  * The fallback, kept deliberately simple.
  *
  * Long messages are plans: a question that takes 600 characters to ask is,
- * in practice, a plan with a question mark at the end. Short ones are read for
+ * in practice, a plan with a question mark at the end. Short ones are
+ * conversation or acts by `shortcutIntent`; the rest are read for
  * interrogative shape.
  */
 export function guessIntent(text: string): Intent {
   const trimmed = text.trim();
   if (trimmed.length >= 400) return "plan";
-  // Imperatives aimed at other apps are acts even without a model to say so.
-  // Deliberately narrow: this is the fallback, and a plan that opens with
-  // "Send our riders…" deserves the classifier, not this net.
-  if (/^(send|post|create|add|delete|remove|update|schedule|book|email|message|remind|fetch|check|list)\b/i.test(trimmed)) {
-    return "act";
-  }
+  const shortcut = shortcutIntent(trimmed);
+  if (shortcut) return shortcut;
+  if (trimmed.length < 120 && GREETING_START.test(trimmed)) return "question";
   if (/\?\s*$/.test(trimmed)) return "question";
   if (/^(what|why|how|which|should|is|are|can|could|do|does|who|when|where)\b/i.test(trimmed)) {
     return "question";

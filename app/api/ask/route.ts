@@ -57,6 +57,17 @@ Rules, in order:
 
 /** Demo mode has no model, so it answers from the data it was given, honestly. */
 function demoAnswer(body: Body): string {
+  // Small talk gets a small answer, even with no model behind it: a canned
+  // "there is no report in this workspace yet" for "hi" is the demo arguing
+  // with the person instead of greeting them.
+  const opening = (body.question ?? "").trim();
+  if (
+    opening.length < 120 &&
+    /^(hi|hy|hiya|hello|hey|good morning|good afternoon|good evening|thanks|thank you|ok|okay)\b/i.test(opening)
+  ) {
+    return "Hi! Paste a plan and I will test the assumptions it rests on — or ask me a question about a report in this workspace. Demo mode: no model key is configured, so I am answering from the workspace data rather than reasoning about it.";
+  }
+
   const claims = body.context?.claims ?? [];
   if (claims.length === 0) {
     return "There is no report in this workspace yet, so there is nothing to reason about. Paste a plan in the composer and I will extract the claims it rests on — then you can ask me about them.";
@@ -82,7 +93,7 @@ function demoAnswer(body: Body): string {
     return `${broken.length} ${broken.length === 1 ? "claim has" : "claims have"} broken — starting with ${broken[0].ref}: ${broken[0].claim}. Whatever depends on it needs rethinking before you spend more.`;
   }
 
-  return `This workspace holds ${claims.length} ${claims.length === 1 ? "claim" : "claims"}, ${claims.length - untested.length} of them tested and ${loadBearing.length} load-bearing ones still unchecked. Demo mode: no ANTHROPIC_API_KEY is set, so I am answering from the report data rather than reasoning about it.`;
+  return `This workspace holds ${claims.length} ${claims.length === 1 ? "claim" : "claims"}, ${claims.length - untested.length} of them tested and ${loadBearing.length} load-bearing ones still unchecked. Demo mode: no model key is configured, so I am answering from the report data rather than reasoning about it.`;
 }
 
 export async function POST(request: Request) {
