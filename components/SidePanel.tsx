@@ -14,6 +14,7 @@ import {
   KeyRound,
   LayoutGrid,
   MessageSquare,
+  PanelRightClose,
   Plus,
   RefreshCw,
 } from "lucide-react";
@@ -47,7 +48,10 @@ import {
  * Wide screens only. Under `xl` there is no room beside a 46rem thread,
  * and a panel that squeezed the conversation would be worse than none.
  * The top padding clears the workspace's fixed header, which overlays
- * this column on a new chat.
+ * this column on a new chat. There is no divider line down its left
+ * edge — the cards' own borders are enough — and the chevron at its top
+ * hides it; the workspace remembers the choice and the top bars offer
+ * the way back.
  */
 
 type Tab = "diff" | "checks";
@@ -126,6 +130,7 @@ export function SidePanel({
   reports,
   plans,
   messages,
+  onHide,
 }: {
   /** Reports held by the open chat. */
   reports: number;
@@ -133,6 +138,8 @@ export function SidePanel({
   plans: number;
   /** Messages in the open chat. */
   messages: number;
+  /** Hides the panel; the top bars carry the button that brings it back. */
+  onHide?: () => void;
 }) {
   const [tab, setTab] = useState<Tab>("diff");
   const [changesOpen, setChangesOpen] = useState(true);
@@ -178,9 +185,22 @@ export function SidePanel({
   return (
     <aside
       aria-label="Repository and deployment"
-      className="sticky top-0 hidden h-dvh w-[15.5rem] shrink-0 overflow-y-auto border-l border-[var(--to-line)] px-2.5 pt-[3.75rem] pb-2.5 xl:block"
+      className="sticky top-0 hidden h-dvh w-[15.5rem] shrink-0 overflow-y-auto px-2.5 pt-[3.75rem] pb-2.5 xl:block"
     >
       <div className="flex flex-col gap-2.5">
+        {onHide && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={onHide}
+              aria-label="Hide the side panel"
+              title="Hide panel"
+              className="-mr-1 rounded-[var(--to-radius-sm)] p-1 text-[var(--to-ink-3)] transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
+            >
+              <PanelRightClose size={14} aria-hidden />
+            </button>
+          </div>
+        )}
         {/* ---- Diff / Checks -------------------------------------------- */}
         <section className={cardClass}>
           <div
