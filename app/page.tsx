@@ -11,6 +11,7 @@ import { assignKeys } from "@/lib/diff";
 import type { ReasonStep } from "@/lib/reasoning";
 import { planForRun, previousRun, readPlans, recordRun, writePlans, type Plan } from "@/lib/plans";
 import { ThreadWorkspace } from "@/components/ThreadWorkspace";
+import { SidePanel } from "@/components/SidePanel";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SidebarControls } from "@/components/sidebar-controls";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -880,6 +881,7 @@ export default function Home() {
         {(chats) => (
           <>
       {/* ---- the thread --------------------------------------------------- */}
+      <div className="flex min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         {threaded ? (
           <TopBar
@@ -989,6 +991,11 @@ export default function Home() {
           />
           <div ref={endRef} />
         </main>
+      </div>
+
+      {/* The right-hand panel: this repo's pull requests and this deployment's
+          health, beside the thread on wide screens. */}
+      <SidePanel />
       </div>
 
       {/* Below 768px the sidebar is hidden, so these controls move to the
