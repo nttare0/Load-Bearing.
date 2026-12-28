@@ -9,11 +9,14 @@ import {
   GEMINI_MODELS,
   generate,
   generateStructured,
+  groundedGenerate,
   takeModelSubstitution,
 } from "./gemini";
 import {
   openaiCred,
   openaiModel,
+  isNativeOpenAI,
+  searchGenerate,
   generate as generateOpenAI,
   generateStructured as generateOpenAIStructured,
 } from "./openai";
@@ -275,20 +278,48 @@ async function openaiPass<Schema extends z.ZodType>(opts: {
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
-/** One prose call, provider-agnostic. Used by the research route. */
+/**
+ * One prose call, provider-agnostic. Used by the research route.
+ *
+ * `search` opts into the provider's own web search (Anthropic web_search,
+ * Gemini Google Search grounding, OpenAI's hosted web search). It is off by
+ * default — classification and key tests must never wander onto the web —
+ * and the reply says whether anything was actually searched (`searched`),
+ * so a caller can label freshness honestly. When a provider cannot search,
+ * or the search call fails, the plain call runs instead and `searched` stays
+ * unset: an unsearched answer labelled as one beats an error, and beats an
+ * unsearched answer labelled as searched by a wide margin.
+ */
 export async function prose(opts: {
   system: string;
   turns: { role: "user" | "assistant"; content: string }[];
   maxTokens?: number;
   /** low | medium | high — the spine's thinking level, when the caller has one. */
   thinkingLevel?: string | null;
-}): Promise<{ text: string; model: string }> {
+  /** Ask the provider to search the web before answering, where it can. */
+  search?: boolean;
+}): Promise<{ text: string; model: string; searched?: boolean }> {
+  // Gemini folds the transcript into one user message; OpenAI search takes a
+  // single input string. Both need this shape, so it is built once here.
+  const transcript = opts.turns
+    .map((turn) => `${turn.role === "user" ? "Q" : "A"}: ${turn.content}`)
+    .join("\n\n");
+
   if (provider() === "gemini") {
-    // Gemini has no separate assistant turns here: the transcript is folded into
-    // one user message, which is what the model actually needs to answer.
-    const transcript = opts.turns
-      .map((turn) => `${turn.role === "user" ? "Q" : "A"}: ${turn.content}`)
-      .join("\n\n");
+    if (opts.search) {
+      try {
+        const grounded = await groundedGenerate({
+          system: opts.system,
+          user: transcript,
+          maxTokens: opts.maxTokens ?? 1024,
+          temperature: 0.3,
+          thinkingLevel: opts.thinkingLevel,
+        });
+        return { text: grounded.text, model: grounded.model, searched: grounded.sources.length > 0 };
+      } catch {
+        // Grounding refused or unreachable: answer plainly, labelled plainly.
+      }
+    }
     const result = await generate({
       system: opts.system,
       user: transcript,
@@ -300,6 +331,18 @@ export async function prose(opts: {
   }
 
   if (provider() === "openai" || provider() === "openai-compatible") {
+    if (opts.search && isNativeOpenAI()) {
+      try {
+        const searched = await searchGenerate({
+          system: opts.system,
+          user: transcript,
+          maxTokens: opts.maxTokens ?? 1024,
+        });
+        return { text: searched.text.trim(), model: searched.model, searched: searched.sources.length > 0 };
+      } catch {
+        // Hosted search refused: the plain call below still answers.
+      }
+    }
     const result = await generateOpenAI({
       system: opts.system,
       turns: opts.turns,
@@ -308,6 +351,28 @@ export async function prose(opts: {
       thinkingLevel: opts.thinkingLevel,
     });
     return { text: result.text.trim(), model: result.model };
+  }
+
+  if (opts.search) {
+    try {
+      const searchedResponse = await client().messages.create({
+        model: MODEL(),
+        max_tokens: opts.maxTokens ?? 1024,
+        system: opts.system,
+        tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }],
+        messages: opts.turns,
+      });
+      const searchedText = searchedResponse.content
+        .flatMap((block) => (block.type === "text" ? [block.text] : []))
+        .join("\n")
+        .trim();
+      const searched = searchedResponse.content.some(
+        (block) => block.type === "web_search_tool_result" || block.type === "server_tool_use"
+      );
+      return { text: searchedText, model: MODEL(), searched };
+    } catch {
+      // No web search on this key: fall through to the plain call.
+    }
   }
 
   const response = await client().messages.create({

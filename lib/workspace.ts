@@ -45,6 +45,12 @@ export type Message = {
    */
   basis?: "workspace" | "general";
   /**
+   * Set when a general answer was searched just now rather than recalled.
+   * Fresher than training data, still not checked evidence — the thread
+   * words it exactly that way.
+   */
+  searched?: boolean;
+  /**
    * What each pass cost in wall clock, when the turn produced a report. Kept
    * with the turn so a slow run is visible after the fact, not only while it
    * is running.
@@ -371,6 +377,7 @@ function isMessage(value: unknown): value is Message {
     (value.analysisId === undefined || typeof value.analysisId === "string") &&
     (value.kind === undefined || value.kind === "report" || value.kind === "answer" || value.kind === "error" || value.kind === "act") &&
     (value.basis === undefined || value.basis === "workspace" || value.basis === "general") &&
+    (value.searched === undefined || typeof value.searched === "boolean") &&
     (value.passes === undefined || isArrayOf(value.passes, isMessagePass)) &&
     (value.lookedAt === undefined || isMessageLookedAt(value.lookedAt)) &&
     (value.files === undefined || isArrayOf(value.files, isMessageFile)) &&

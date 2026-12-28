@@ -107,7 +107,18 @@ export function geminiThinking(): string {
 }
 
 type Part = { text?: string };
-type Candidate = { content?: { parts?: Part[] }; finishReason?: string };
+type Candidate = {
+  content?: { parts?: Part[] };
+  finishReason?: string;
+  /** Present when the `google_search` tool was on: what was searched, and the
+   *  pages it actually returned, with their titles. This is the ground truth
+   *  a citation may be checked against — a URL the model asserts that is not
+   *  in here was not retrieved, whatever the prose claims. */
+  groundingMetadata?: {
+    webSearchQueries?: string[];
+    groundingChunks?: { web?: { uri?: string; title?: string } }[];
+  };
+};
 type GeminiResponse = {
   candidates?: Candidate[];
   usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
@@ -234,6 +245,107 @@ export async function generate(opts: GeminiCall): Promise<GeminiResult> {
   return {
     text,
     model,
+    ...(model !== asked ? { substitution: { asked, answered: model, reason: why ?? "refused the request" } } : {}),
+    inputTokens: response.usageMetadata?.promptTokenCount ?? 0,
+    outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,
+    truncated: candidate?.finishReason === "MAX_TOKENS",
+  };
+}
+
+
+export type GroundedSource = { url: string; title: string };
+
+export type GroundedResult = {
+  text: string;
+  model: string;
+  /** The pages Google Search actually returned for this call, deduplicated. */
+  sources: GroundedSource[];
+  /** The searches the model ran, in its own words. */
+  queries: string[];
+  substitution?: { asked: string; answered: string; reason: string };
+  inputTokens: number;
+  outputTokens: number;
+  truncated: boolean;
+};
+
+/**
+ * One call with Google Search grounding switched on.
+ *
+ * Gemini's training has a cutoff and the plain generateContent call above
+ * knows nothing past it. Grounding is the provider's own remedy: the model
+ * searches, reads what comes back, and answers from it — and, crucially for
+ * this app, reports which pages it was given. Those pages are returned
+ * alongside the prose so callers can check every cited URL against them:
+ * a citation to a page that was never retrieved is a fabrication, however
+ * plausible it reads.
+ *
+ * No `responseJsonSchema` here: structured output and the search tool do not
+ * combine on this API. Callers that need a schema run the ordinary
+ * structured pass over this prose afterwards, exactly as the Anthropic
+ * evidence path searches first and parses second.
+ */
+export async function groundedGenerate(opts: GeminiCall): Promise<GroundedResult> {
+  const key = geminiKey();
+  if (!key) throw new Error("GEMINI_API_KEY is not set");
+
+  let model = geminiModel();
+  const asked = model;
+  let why: string | null = null;
+  const body: Record<string, unknown> = {
+    systemInstruction: opts.system ? { parts: [{ text: opts.system }] } : undefined,
+    contents: [{ role: "user", parts: [{ text: opts.user }] }],
+    tools: [{ google_search: {} }],
+    generationConfig: {
+      maxOutputTokens: opts.maxTokens ?? 4096,
+      temperature: opts.temperature ?? 0.4,
+      ...(level(opts) ? { thinkingConfig: { thinkingLevel: level(opts) } } : {}),
+    },
+  };
+
+  let response = await post(model, key, body);
+  if (response.error && /thinking/i.test(response.error.message ?? "")) {
+    response = await post(model, key, withoutThinking(body));
+  }
+  if (response.error && TRANSIENT.test(response.error.message ?? "")) {
+    await sleep(700);
+    response = await post(model, key, body);
+  }
+
+  const failedAgain =
+    (response.error && SHOULD_FALL_THROUGH.test(response.error.message ?? "")) ||
+    (!response.error && isEmptyReply(response));
+  if (failedAgain) {
+    why = response.error ? reasonFor(response.error) : "returned an empty reply";
+    for (const fallback of GEMINI_MODELS) {
+      if (fallback === model) continue;
+      model = fallback;
+      response = await post(model, key, body);
+      if (!response.error && !isEmptyReply(response)) break;
+    }
+  }
+
+  if (response.error) throw new Error(response.error.message ?? "Gemini returned an error");
+  if (isEmptyReply(response)) {
+    throw new Error("Gemini returned an empty reply from every model tried. Try again in a minute.");
+  }
+  if (model !== asked) lastSubstitution = { asked, answered: model, reason: why ?? "refused the request" };
+
+  const candidate = response.candidates?.[0];
+  const text = (candidate?.content?.parts ?? []).map((part) => part.text ?? "").join("").trim();
+  const sources: GroundedSource[] = [];
+  const seen = new Set<string>();
+  for (const chunk of candidate?.groundingMetadata?.groundingChunks ?? []) {
+    const url = chunk.web?.uri?.trim();
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    sources.push({ url, title: chunk.web?.title?.trim() || url });
+  }
+
+  return {
+    text,
+    model,
+    sources,
+    queries: candidate?.groundingMetadata?.webSearchQueries ?? [],
     ...(model !== asked ? { substitution: { asked, answered: model, reason: why ?? "refused the request" } } : {}),
     inputTokens: response.usageMetadata?.promptTokenCount ?? 0,
     outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0,

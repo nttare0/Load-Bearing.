@@ -25,6 +25,10 @@ import { PASS_LABEL, shouldBeOpen, summaryOf, type ReasonKind, type ReasonStep }
  *    width and the same left edge as the answer below it, so collapsing it does
  *    not move the text.
  *
+ * It is drawn as a borderless activity row — a chevron and one muted line,
+ * the way a tool call reads in a transcript — not as a card. A card around
+ * the thinking made the work look like a second, competing answer.
+ *
  * A manual toggle wins over the default for as long as the run lasts: if you
  * open it mid-run to read, it will not slam shut when the answer lands.
  */
@@ -71,16 +75,13 @@ export function ReasoningPanel({
   const summary = summaryOf(steps, { running });
 
   return (
-    <section
-      aria-label="Reasoning"
-      className="overflow-hidden rounded-[var(--to-radius)] border border-[var(--to-border)] bg-[var(--to-surface)]"
-    >
+    <section aria-label="Reasoning">
       <button
         type="button"
         onClick={() => setOverride(!open)}
         aria-expanded={open}
         aria-controls={regionId}
-        className="flex w-full items-center gap-[0.5rem] px-[0.75rem] py-[0.5rem] text-left hover:bg-[var(--to-surface-2)]"
+        className="group flex w-full items-center gap-[0.5rem] py-[0.125rem] text-left"
       >
         <ChevronRight
           aria-hidden
@@ -89,17 +90,11 @@ export function ReasoningPanel({
           }`}
         />
 
-        {/* While it runs, a live dot; once it stops, the same glyph, still. */}
-        <span className="relative flex size-[0.4375rem] shrink-0 items-center justify-center">
-          <span
-            aria-hidden
-            className={`size-[0.4375rem] rounded-full ${
-              running ? "animate-pulse bg-[var(--to-accent)]" : "bg-[var(--to-border-strong)]"
-            }`}
-          />
-        </span>
-
-        <span className="min-w-0 flex-1 truncate text-[0.8125rem] text-ink-2">
+        <span
+          className={`min-w-0 flex-1 truncate text-[0.8125rem] text-ink-3 group-hover:text-foreground ${
+            running ? "animate-pulse" : ""
+          }`}
+        >
           {running ? "Thinking" : "Thought process"}
           <span aria-hidden className="px-[0.375rem] text-ink-3">
             ·
@@ -112,7 +107,7 @@ export function ReasoningPanel({
         <ol
           id={regionId}
           ref={listRef}
-          className="max-h-[16rem] overflow-y-auto border-t border-[var(--to-border)] px-[0.75rem] py-[0.5rem]"
+          className="mt-[0.25rem] max-h-[16rem] overflow-y-auto pl-[0.25rem]"
         >
           {steps.map((step, index) => {
             const Glyph = GLYPH[step.kind];
