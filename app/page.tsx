@@ -27,6 +27,7 @@ import {
   type LlmSettings,
 } from "@/lib/byok";
 import { BeamToggle } from "@/components/BeamToggle";
+import { PanelRight } from "lucide-react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import type { Analysis } from "@/lib/schema";
 import {
@@ -67,6 +68,7 @@ function reportsOf(workspace: Workspace, analyses: Record<string, Analysis>): An
     .filter((a): a is Analysis => Boolean(a));
 }
 const LS_RAIL = "load-bearing:rail-open";
+const LS_PANEL = "load-bearing:panel-open";
 const LS_THINKING = "load-bearing:thinking";
 
 /**
@@ -106,6 +108,7 @@ export default function Home() {
   const [writeFailure, setWriteFailure] = useState<WriteFailure | null>(null);
   /** The session history and workspace panels collapse independently. */
   const [leftOpen, setLeftOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(true);
   const [thinking, setThinking] = useState<Effort>(DEFAULT_EFFORT);
   /** The visitor's own model key, if they brought one. */
   const [llm, setLlm] = useState<LlmSettings>(EMPTY_SETTINGS);
@@ -140,6 +143,7 @@ export default function Home() {
       const stored = localStorage.getItem(LS_ANALYSES);
       if (stored) setAnalyses(JSON.parse(stored) as Record<string, Analysis>);
       setLeftOpen(localStorage.getItem(LS_RAIL) !== "0");
+      setPanelOpen(localStorage.getItem(LS_PANEL) !== "0");
       setLlm(readSettings());
       const savedThinking = localStorage.getItem(LS_THINKING);
       if (savedThinking === "quick" || savedThinking === "think" || savedThinking === "deep") {
@@ -827,6 +831,18 @@ export default function Home() {
     }
   }, []);
 
+  /** The right-hand panel, remembered like the chat list: hidden stays hidden. */
+  const togglePanel = useCallback(() => {
+    setPanelOpen((open) => {
+      try {
+        localStorage.setItem(LS_PANEL, open ? "0" : "1");
+      } catch {
+        // Not worth reporting.
+      }
+      return !open;
+    });
+  }, []);
+
 
   const threaded = Boolean(current && current.messages.length > 0);
 
@@ -894,6 +910,8 @@ export default function Home() {
             currentId={currentId}
             chatsOpen={chats.isOpen}
             onToggleChats={chats.toggle}
+            panelOpen={panelOpen}
+            onTogglePanel={togglePanel}
             onRename={rename}
             onSelect={select}
             onDelete={remove}
@@ -910,7 +928,17 @@ export default function Home() {
             ) : (
               <span />
             )}
-            <span className="pointer-events-auto ml-auto">
+            <span className="pointer-events-auto ml-auto flex items-center gap-1">
+              <button
+                type="button"
+                onClick={togglePanel}
+                aria-label={panelOpen ? "Hide the side panel" : "Show the side panel"}
+                aria-expanded={panelOpen}
+                title={panelOpen ? "Hide side panel" : "Show side panel"}
+                className="hidden rounded-md p-1.5 text-[var(--to-ink-3)] transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)] xl:block"
+              >
+                <PanelRight size={16} aria-hidden />
+              </button>
               <BeamToggle />
             </span>
           </div>
@@ -995,11 +1023,14 @@ export default function Home() {
 
       {/* The right-hand panel: this repo's pull requests and this deployment's
           health, beside the thread on wide screens. */}
-      <SidePanel
-        reports={reportsOf(current, analyses).length}
-        plans={plans.length}
-        messages={current.messages.length}
-      />
+      {panelOpen && (
+        <SidePanel
+          reports={reportsOf(current, analyses).length}
+          plans={plans.length}
+          messages={current.messages.length}
+          onHide={togglePanel}
+        />
+      )}
       </div>
 
       {/* Below 768px the sidebar is hidden, so these controls move to the

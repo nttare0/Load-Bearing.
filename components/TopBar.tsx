@@ -1,12 +1,13 @@
 "use client";
 
-import { PanelsTopLeft } from "lucide-react";
+import { PanelRight, PanelsTopLeft } from "lucide-react";
 import { ThreadTitle } from "@/components/ThreadTitle";
 import { Button } from "@/components/ui/button";
 
 /**
  * The threaded view's top line: which workspace you are in on the left, and the
- * rail toggle on the right.
+ * rail and panel toggles on the right. The panel exists only on wide
+ * screens, so its toggle does too.
  *
  * It is a bar only when there is a thread to host. An empty workspace keeps the
  * bare canvas the reference uses for a new conversation, where the only control
@@ -18,6 +19,8 @@ export function TopBar({
   currentId,
   chatsOpen,
   onToggleChats,
+  panelOpen,
+  onTogglePanel,
   onRename,
   onSelect,
   onDelete,
@@ -28,6 +31,8 @@ export function TopBar({
   currentId: string | null;
   chatsOpen: boolean;
   onToggleChats: () => void;
+  panelOpen: boolean;
+  onTogglePanel: () => void;
   onRename: (name: string) => void;
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
@@ -55,6 +60,17 @@ export function TopBar({
           aria-expanded={chatsOpen}
         >
           <PanelsTopLeft className="size-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="hidden size-7 text-ink-3 hover:text-foreground xl:inline-flex"
+          onClick={onTogglePanel}
+          aria-label={panelOpen ? "Hide the side panel" : "Show the side panel"}
+          aria-expanded={panelOpen}
+          title={panelOpen ? "Hide side panel" : "Show side panel"}
+        >
+          <PanelRight className="size-4" />
         </Button>
       </div>
     </div>

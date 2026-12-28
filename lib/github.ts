@@ -7,6 +7,13 @@
  */
 
 export const GITHUB_REPO = "nttare0/Load-Bearing.";
+
+// GitHub asks every client to identify itself; a server-side fetch that
+// omits this is the one that gets the mystery 403.
+const GITHUB_HEADERS = {
+  Accept: "application/vnd.github+json",
+  "User-Agent": "load-bearing-side-panel",
+};
 export const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPO}`;
 export const VERCEL_PROJECT_URL = "https://vercel.com/nttare/load-bearing";
 
@@ -63,14 +70,7 @@ export function parsePulls(value: unknown): PullRequestRow[] {
 export async function fetchPulls(fetchFn: typeof fetch = fetch): Promise<PullRequestRow[]> {
   const response = await fetchFn(
     `https://api.github.com/repos/${GITHUB_REPO}/pulls?state=all&per_page=8&sort=updated&direction=desc`,
-    {
-      headers: {
-        Accept: "application/vnd.github+json",
-        // GitHub asks every client to identify itself; a server-side fetch
-        // that omits this is the one that gets the mystery 403.
-        "User-Agent": "load-bearing-side-panel",
-      },
-    }
+    { headers: GITHUB_HEADERS }
   );
   if (!response.ok) {
     throw new Error(`GitHub answered ${response.status} while listing pull requests`);
@@ -78,17 +78,41 @@ export async function fetchPulls(fetchFn: typeof fetch = fetch): Promise<PullReq
   return parsePulls(await response.json());
 }
 
-/** How many of the listed pull requests sit in each state, for the header line. */
-export function summarizePulls(
-  rows: PullRequestRow[]
-): Record<PullRequestRow["state"], number> {
-  const counts: Record<PullRequestRow["state"], number> = {
-    open: 0,
-    merged: 0,
-    closed: 0,
+export interface PullTotals {
+  open: number;
+  merged: number;
+}
+
+/**
+ * The repository's true pull-request totals, from GitHub's search index.
+ *
+ * The list endpoint cannot answer this — it pages, and eight rows are a
+ * sample, not a census. Counting the sample and labelling it a total
+ * would be invented data, so the header line either carries these real
+ * totals or does not appear at all. Throws when GitHub will not answer;
+ * the caller decides the list is still worth showing without counts.
+ */
+export async function fetchPullTotals(
+  fetchFn: typeof fetch = fetch
+): Promise<PullTotals> {
+  const total = async (qualifier: string): Promise<number> => {
+    const q = encodeURIComponent(`repo:${GITHUB_REPO} is:pr ${qualifier}`);
+    const response = await fetchFn(
+      `https://api.github.com/search/issues?q=${q}&per_page=1`,
+      { headers: GITHUB_HEADERS }
+    );
+    if (!response.ok) {
+      throw new Error(`GitHub answered ${response.status} while counting pull requests`);
+    }
+    const body: unknown = await response.json();
+    const count = isRecord(body) ? body.total_count : undefined;
+    if (typeof count !== "number") {
+      throw new Error("GitHub answered without a total_count while counting pull requests");
+    }
+    return count;
   };
-  for (const row of rows) counts[row.state] += 1;
-  return counts;
+  const [open, merged] = await Promise.all([total("is:open"), total("is:merged")]);
+  return { open, merged };
 }
 
 /**

@@ -1,4 +1,4 @@
-import { fetchPulls, summarizePulls } from "@/lib/github";
+import { fetchPullTotals, fetchPulls, type PullTotals } from "@/lib/github";
 
 /**
  * The side panel's pull-request list, fetched server-side.
@@ -15,10 +15,19 @@ import { fetchPulls, summarizePulls } from "@/lib/github";
 export async function GET() {
   try {
     const pulls = await fetchPulls();
+    // The header counts are real repository totals or they are absent:
+    // the eight listed rows are a sample, and counting them would invent
+    // a total. A failed count never takes the list down with it.
+    let counts: PullTotals | null = null;
+    try {
+      counts = await fetchPullTotals();
+    } catch {
+      counts = null;
+    }
     return Response.json(
       {
         pulls,
-        counts: summarizePulls(pulls),
+        counts,
         fetchedAt: new Date().toISOString(),
       },
       {

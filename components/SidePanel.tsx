@@ -14,6 +14,7 @@ import {
   KeyRound,
   LayoutGrid,
   MessageSquare,
+  PanelRightClose,
   Plus,
   RefreshCw,
 } from "lucide-react";
@@ -23,6 +24,7 @@ import {
   relativeTime,
   VERCEL_PROJECT_URL,
   type PullRequestRow,
+  type PullTotals,
 } from "@/lib/github";
 
 /**
@@ -46,7 +48,10 @@ import {
  * Wide screens only. Under `xl` there is no room beside a 46rem thread,
  * and a panel that squeezed the conversation would be worse than none.
  * The top padding clears the workspace's fixed header, which overlays
- * this column on a new chat.
+ * this column on a new chat. There is no divider line down its left
+ * edge — the cards' own borders are enough — and the chevron at its top
+ * hides it; the workspace remembers the choice and the top bars offer
+ * the way back.
  */
 
 type Tab = "diff" | "checks";
@@ -58,7 +63,8 @@ type Loading<T> =
 
 interface PullsAnswer {
   pulls: PullRequestRow[];
-  counts: Record<PullRequestRow["state"], number>;
+  /** Repository totals from GitHub search, or null when unread — absent, never invented. */
+  counts: PullTotals | null;
 }
 
 interface Health {
@@ -90,7 +96,7 @@ function Dot({ on }: { on: boolean }) {
 
 function CheckRow({ label, value, on }: { label: string; value: string; on: boolean }) {
   return (
-    <div className="flex items-center gap-2 px-3 py-[0.45rem] text-[0.8125rem]">
+    <div className="flex items-center gap-2 px-3 py-[0.375rem] text-xs">
       <Dot on={on} />
       <span className="text-[var(--to-ink-2)]">{label}</span>
       <span className="ml-auto truncate font-medium text-[var(--to-ink)]" title={value}>
@@ -110,7 +116,7 @@ function StatRow({
   value: number;
 }) {
   return (
-    <div className="flex items-center gap-2.5 px-3 py-[0.45rem] text-[0.8125rem]">
+    <div className="flex items-center gap-2.5 px-3 py-[0.375rem] text-xs">
       <span className="shrink-0 text-[var(--to-ink-3)]" aria-hidden>
         {icon}
       </span>
@@ -124,6 +130,7 @@ export function SidePanel({
   reports,
   plans,
   messages,
+  onHide,
 }: {
   /** Reports held by the open chat. */
   reports: number;
@@ -131,6 +138,8 @@ export function SidePanel({
   plans: number;
   /** Messages in the open chat. */
   messages: number;
+  /** Hides the panel; the top bars carry the button that brings it back. */
+  onHide?: () => void;
 }) {
   const [tab, setTab] = useState<Tab>("diff");
   const [changesOpen, setChangesOpen] = useState(true);
@@ -159,26 +168,39 @@ export function SidePanel({
   }, [loadPulls, loadHealth]);
 
   const tabClass = (active: boolean) =>
-    `flex-1 rounded-[calc(var(--to-radius-sm)-2px)] py-1 text-center text-[0.8125rem] transition-colors ${
+    `flex-1 rounded-[calc(var(--to-radius-sm)-2px)] py-[3px] text-center text-xs transition-colors ${
       active
         ? "bg-[var(--to-surface)] font-medium text-[var(--to-ink)] shadow-sm"
         : "text-[var(--to-ink-3)] hover:text-[var(--to-ink-2)]"
     }`;
 
   const countsLine =
-    pulls.status === "ok"
+    pulls.status === "ok" && pulls.value.counts
       ? `${pulls.value.counts.open} open · ${pulls.value.counts.merged} merged`
       : null;
 
   const cardClass =
-    "rounded-[var(--to-radius)] border border-[var(--to-line)] bg-[var(--to-surface)] p-2";
+    "rounded-[var(--to-radius)] border border-[var(--to-line)] bg-[var(--to-surface)] p-1.5";
 
   return (
     <aside
       aria-label="Repository and deployment"
-      className="sticky top-0 hidden h-dvh w-[19rem] shrink-0 overflow-y-auto border-l border-[var(--to-line)] px-3 pt-[3.75rem] pb-3 xl:block"
+      className="sticky top-0 hidden h-dvh w-[15.5rem] shrink-0 overflow-y-auto px-2.5 pt-[3.75rem] pb-2.5 xl:block"
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2.5">
+        {onHide && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={onHide}
+              aria-label="Hide the side panel"
+              title="Hide panel"
+              className="-mr-1 rounded-[var(--to-radius-sm)] p-1 text-[var(--to-ink-3)] transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
+            >
+              <PanelRightClose size={14} aria-hidden />
+            </button>
+          </div>
+        )}
         {/* ---- Diff / Checks -------------------------------------------- */}
         <section className={cardClass}>
           <div
@@ -213,7 +235,7 @@ export function SidePanel({
                   type="button"
                   aria-expanded={changesOpen}
                   onClick={() => setChangesOpen((open) => !open)}
-                  className="flex min-w-0 flex-1 items-center gap-2 rounded-[var(--to-radius-sm)] px-2 py-2 text-left text-sm text-[var(--to-ink)] transition-colors hover:bg-[var(--to-surface-2)]"
+                  className="flex min-w-0 flex-1 items-center gap-2 rounded-[var(--to-radius-sm)] px-2 py-2 text-left text-[0.8125rem] text-[var(--to-ink)] transition-colors hover:bg-[var(--to-surface-2)]"
                 >
                   <FileDiff size={16} className="shrink-0 text-[var(--to-ink-3)]" aria-hidden />
                   <span className="flex-1 truncate">View all changes</span>
@@ -240,26 +262,26 @@ export function SidePanel({
               {changesOpen && (
                 <div className="border-t border-[var(--to-line)] pt-1">
                   {pulls.status === "loading" && (
-                    <p className="px-2 py-3 text-[0.8125rem] text-[var(--to-ink-3)]">
+                    <p className="px-2 py-3 text-xs text-[var(--to-ink-3)]">
                       Loading pull requests…
                     </p>
                   )}
                   {pulls.status === "error" && (
                     <div className="px-2 py-3">
-                      <p className="text-[0.8125rem] text-[var(--to-ink-2)]">
+                      <p className="text-xs text-[var(--to-ink-2)]">
                         Couldn&apos;t reach GitHub to list pull requests.
                       </p>
                       <button
                         type="button"
                         onClick={loadPulls}
-                        className="mt-1.5 text-[0.8125rem] font-medium text-[var(--to-accent)] hover:underline"
+                        className="mt-1.5 text-xs font-medium text-[var(--to-accent)] hover:underline"
                       >
                         Try again
                       </button>
                     </div>
                   )}
                   {pulls.status === "ok" && pulls.value.pulls.length === 0 && (
-                    <p className="px-2 py-3 text-[0.8125rem] text-[var(--to-ink-3)]">
+                    <p className="px-2 py-3 text-xs text-[var(--to-ink-3)]">
                       No pull requests yet.
                     </p>
                   )}
@@ -270,7 +292,7 @@ export function SidePanel({
                         href={pr.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex items-center gap-2 rounded-[var(--to-radius-sm)] px-2 py-[0.45rem] text-[0.8125rem] transition-colors hover:bg-[var(--to-surface-2)]"
+                        className="flex items-center gap-2 rounded-[var(--to-radius-sm)] px-2 py-[0.375rem] text-xs transition-colors hover:bg-[var(--to-surface-2)]"
                         title={pr.title}
                       >
                         <PullIcon state={pr.state} />
@@ -289,7 +311,7 @@ export function SidePanel({
                     href={`${GITHUB_REPO_URL}/pulls`}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-1 flex items-center gap-1.5 border-t border-[var(--to-line)] px-2 pt-2 pb-1 text-[0.8125rem] text-[var(--to-ink-2)] transition-colors hover:text-[var(--to-ink)]"
+                    className="mt-1 flex items-center gap-1.5 border-t border-[var(--to-line)] px-2 pt-2 pb-1 text-xs text-[var(--to-ink-2)] transition-colors hover:text-[var(--to-ink)]"
                   >
                     All pull requests on GitHub
                     <ExternalLink size={12} aria-hidden />
@@ -300,19 +322,19 @@ export function SidePanel({
           ) : (
             <div className="pt-1">
               {health.status === "loading" && (
-                <p className="px-3 py-3 text-[0.8125rem] text-[var(--to-ink-3)]">
+                <p className="px-3 py-3 text-xs text-[var(--to-ink-3)]">
                   Checking this deployment…
                 </p>
               )}
               {health.status === "error" && (
                 <div className="px-3 py-3">
-                  <p className="text-[0.8125rem] text-[var(--to-ink-2)]">
+                  <p className="text-xs text-[var(--to-ink-2)]">
                     Couldn&apos;t reach the health check.
                   </p>
                   <button
                     type="button"
                     onClick={loadHealth}
-                    className="mt-1.5 text-[0.8125rem] font-medium text-[var(--to-accent)] hover:underline"
+                    className="mt-1.5 text-xs font-medium text-[var(--to-accent)] hover:underline"
                   >
                     Try again
                   </button>
@@ -340,7 +362,7 @@ export function SidePanel({
                     on={Boolean(health.value.skills?.mirofish)}
                   />
                   <div className="mt-1 flex items-center justify-between border-t border-[var(--to-line)] px-3 pt-2 pb-1">
-                    <span className="text-[0.8125rem] text-[var(--to-ink-3)]">
+                    <span className="text-xs text-[var(--to-ink-3)]">
                       {health.value.time
                         ? `Checked ${new Date(health.value.time).toLocaleTimeString([], {
                             hour: "2-digit",
@@ -364,7 +386,7 @@ export function SidePanel({
               <div className="mt-1 border-t border-[var(--to-line)] pt-1">
                 <Link
                   href="/settings"
-                  className="flex items-center gap-2.5 rounded-[var(--to-radius-sm)] px-3 py-2 text-[0.8125rem] text-[var(--to-ink-2)] transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
+                  className="flex items-center gap-2.5 rounded-[var(--to-radius-sm)] px-2.5 py-1.5 text-xs text-[var(--to-ink-2)] transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
                 >
                   <KeyRound size={14} className="shrink-0 text-[var(--to-ink-3)]" aria-hidden />
                   <span className="flex-1">Model settings</span>
@@ -372,7 +394,7 @@ export function SidePanel({
                 </Link>
                 <Link
                   href="/settings"
-                  className="flex items-center gap-2.5 rounded-[var(--to-radius-sm)] px-3 py-2 text-[0.8125rem] text-[var(--to-ink-2)] transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
+                  className="flex items-center gap-2.5 rounded-[var(--to-radius-sm)] px-2.5 py-1.5 text-xs text-[var(--to-ink-2)] transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
                 >
                   <LayoutGrid size={14} className="shrink-0 text-[var(--to-ink-3)]" aria-hidden />
                   <span className="flex-1">Connector settings</span>
@@ -385,7 +407,7 @@ export function SidePanel({
 
         {/* ---- This workspace -------------------------------------------- */}
         <section className={cardClass} aria-label="This workspace">
-          <h2 className="px-2 pt-1 pb-1.5 text-sm text-[var(--to-ink-2)]">This workspace</h2>
+          <h2 className="px-2 pt-1 pb-1.5 text-[0.8125rem] text-[var(--to-ink-2)]">This workspace</h2>
           <StatRow icon={<FileText size={14} />} label="Reports in this chat" value={reports} />
           <StatRow icon={<MessageSquare size={14} />} label="Messages" value={messages} />
           <StatRow icon={<ClipboardList size={14} />} label="Plans tracked" value={plans} />
@@ -394,7 +416,7 @@ export function SidePanel({
         {/* ---- Connectors ------------------------------------------------ */}
         <section className={cardClass}>
           <div className="flex items-center justify-between px-2 pt-1 pb-1.5">
-            <h2 className="text-sm text-[var(--to-ink-2)]">Connectors</h2>
+            <h2 className="text-[0.8125rem] text-[var(--to-ink-2)]">Connectors</h2>
             <Link
               href="/settings"
               aria-label="Open connector settings"
@@ -409,7 +431,7 @@ export function SidePanel({
             href={GITHUB_REPO_URL}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-2.5 rounded-[var(--to-radius-sm)] px-2 py-2 text-sm text-[var(--to-ink)] transition-colors hover:bg-[var(--to-surface-2)]"
+            className="flex items-center gap-2.5 rounded-[var(--to-radius-sm)] px-2 py-1.5 text-[0.8125rem] text-[var(--to-ink)] transition-colors hover:bg-[var(--to-surface-2)]"
           >
             <GithubMark size={16} className="shrink-0" />
             <span className="flex-1">GitHub</span>
@@ -420,7 +442,7 @@ export function SidePanel({
             href={VERCEL_PROJECT_URL}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-2.5 rounded-[var(--to-radius-sm)] px-2 py-2 text-sm text-[var(--to-ink)] transition-colors hover:bg-[var(--to-surface-2)]"
+            className="flex items-center gap-2.5 rounded-[var(--to-radius-sm)] px-2 py-1.5 text-[0.8125rem] text-[var(--to-ink)] transition-colors hover:bg-[var(--to-surface-2)]"
           >
             <VercelMark size={16} className="shrink-0" />
             <span className="flex-1">Vercel</span>
