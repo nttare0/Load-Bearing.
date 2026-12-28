@@ -19,7 +19,7 @@ import {
 
 /**
  * The sidebar, laid out like a chat app's: the brand and collapse control at
- * the top, a new-analysis action, the saved chats in date groups, and the
+ * the top, a new-chat action, the saved chats in date groups, and the
  * settings and legal pages at the foot.
  *
  * Every item is backed by something in this app. The chat list is passed in
@@ -32,7 +32,7 @@ export function AppSidebar({
 }: React.ComponentProps<typeof Sidebar> & {
   /** The saved chat list, rendered by the page. */
   chats?: ReactNode;
-  /** Starts a new analysis. */
+  /** Starts a new chat. */
   onCreate: () => void;
 }) {
   return (
@@ -46,7 +46,7 @@ export function AppSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton onClick={onCreate}>
               <Plus />
-              <span>New analysis</span>
+              <span>New chat</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

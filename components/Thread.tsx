@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment } from "react";
-import { FlaskConical, MessageSquare, Search, Sparkles } from "lucide-react";
+import { Bot, FlaskConical, MessageSquare, Search, Sparkles } from "lucide-react";
 import AIAttachment from "@/components/ai-attachment";
 import { CollapsibleRow } from "@/components/CollapsibleRow";
 import { PassTrace } from "@/components/PassTrace";
@@ -78,18 +78,23 @@ export function Thread({
           <div key={message.id} className="flex flex-col gap-[0.625rem]">
             <div className="flex flex-wrap items-center gap-[0.5rem]">
               <span className="lb-label flex items-center gap-[0.375rem] text-[0.6875rem]">
-                {message.kind === "answer" ? (
-                  <>
-                    <Search className="size-3" aria-hidden /> Research
-                  </>
-                ) : message.kind === "error" ? (
-                  <Badge variant="contradicted">did not finish</Badge>
-                ) : (
-                  <>
-                    <FlaskConical className="size-3" aria-hidden /> Report
-                  </>
-                )}
+                <Bot className="size-3.5" aria-hidden /> Load-Bearing
               </span>
+              {message.kind === "answer" ? (
+                <span className="flex items-center gap-[0.25rem] text-[0.6875rem] text-ink-3">
+                  <Search className="size-3" aria-hidden /> Answer
+                </span>
+              ) : message.kind === "act" ? (
+                <span className="flex items-center gap-[0.25rem] text-[0.6875rem] text-ink-3">
+                  <Bot className="size-3" aria-hidden /> Act finished
+                </span>
+              ) : message.kind === "error" ? (
+                <Badge variant="contradicted">did not finish</Badge>
+              ) : (
+                <span className="flex items-center gap-[0.25rem] text-[0.6875rem] text-ink-3">
+                  <FlaskConical className="size-3" aria-hidden /> Report
+                </span>
+              )}
               {message.lookedAt && (
                 <span className="lb-mono text-[0.6875rem] text-ink-3">
                   read {message.lookedAt.analyses} reports · {message.lookedAt.claims} claims ·{" "}
@@ -107,6 +112,17 @@ export function Thread({
                   {message.basis === "general"
                     ? "General knowledge, not checked against a source. Claims about this workspace come from its reports — run a claim's test for evidence."
                     : "Answered from this workspace only. No sources were opened — run a claim's test for evidence."}
+                </p>
+              </div>
+            )}
+
+            {message.kind === "act" && (
+              <div className="flex max-w-[42rem] flex-col gap-[0.375rem] rounded-[var(--to-radius)] border border-[var(--to-border)] bg-[var(--to-surface-2)] px-[0.875rem] py-[0.75rem]">
+                <p className="whitespace-pre-wrap text-[0.9375rem] leading-[1.6] text-ink-2">
+                  {message.text}
+                </p>
+                <p className="lb-mono text-[0.6875rem] leading-[1.5] text-ink-3">
+                  Done in your connected apps. The step-by-step record is in the Act activity card.
                 </p>
               </div>
             )}

@@ -518,11 +518,12 @@ export default function Home() {
   /**
    * Act: the third destination of the one box.
    *
-   * The goal lands in the thread as the person's message, the harness panel
-   * opens in the workspace in its place, and the first step is proposed
-   * automatically. When the model finishes, the panel reports back and the
-   * closing summary is appended to the thread, so the run survives leaving
-   * the panel. No button anywhere: the composer is the only entry.
+   * The goal lands in the thread as the person's message, the harness runs
+   * as an activity card inline in that same thread (above the composer, not
+   * instead of it), and the first step is proposed automatically. When the
+   * model finishes, the closing summary is appended as an Act turn, so the
+   * record survives even if the activity card is reset. No button anywhere:
+   * the composer is the only entry.
    */
   const act = useCallback(
     (text: string) => {
@@ -1006,38 +1007,40 @@ export default function Home() {
               </div>
             </div>
           )}
-          <div className={actOpen ? undefined : "hidden"}>
-            <AgentPanel
-              autoGoal={autoGoal}
-              onFinish={(summary) =>
-                append({
-                  id: newId(),
-                  role: "assistant",
-                  kind: "answer",
-                  text: `Act finished: ${summary}`,
-                  at: new Date().toISOString(),
-                })
-              }
-            />
-          </div>
-          <div className={actOpen ? "hidden" : undefined}>
-            <ThreadWorkspace
-              workspace={current}
-              analyses={analyses}
-              prevOf={prevOf}
-              planOf={planOf}
-              onOutcome={recordOutcome}
-              onDeleteReport={deleteReport}
-              onRerun={rerun}
-              busy={busy}
-              stage={stage}
-              reasoning={reasoning}
-              composer={composer}
-              mirofish={mirofish}
-              demo={mode === "demo"}
-              onExample={(text) => setDraftPlan(text)}
-            />
-          </div>
+          <ThreadWorkspace
+            workspace={current}
+            analyses={analyses}
+            prevOf={prevOf}
+            planOf={planOf}
+            onOutcome={recordOutcome}
+            onDeleteReport={deleteReport}
+            onRerun={rerun}
+            busy={busy}
+            reasoning={reasoning}
+            composer={composer}
+            activity={
+              // Always mounted (hidden until an Act turn opens it) so a run
+              // in progress and the composer's draft both survive switching
+              // chats — the same reason the thread itself stays mounted.
+              <div className={actOpen ? undefined : "hidden"}>
+                <AgentPanel
+                  autoGoal={autoGoal}
+                  onFinish={(summary) =>
+                    append({
+                      id: newId(),
+                      role: "assistant",
+                      kind: "act",
+                      text: summary,
+                      at: new Date().toISOString(),
+                    })
+                  }
+                />
+              </div>
+            }
+            mirofish={mirofish}
+            demo={mode === "demo"}
+            onExample={(text) => setDraftPlan(text)}
+          />
           <div ref={endRef} />
         </main>
       </div>

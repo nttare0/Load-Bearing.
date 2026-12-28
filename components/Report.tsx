@@ -1,11 +1,18 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { Download, FileJson, FileText, Link as LinkIcon, RotateCw, Share2 } from "lucide-react";
+import { ChevronDown, Download, FileJson, FileText, Link as LinkIcon, RotateCw, Share2 } from "lucide-react";
 import { DeleteButton } from "@/components/rare/delete-button";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ClaimCard } from "@/components/ClaimCard";
@@ -144,31 +151,65 @@ export function Report({
       {/* The title lives in the thread row above, so the report opens straight
           into what it found. */}
       <div className="flex flex-col gap-[0.75rem]">
-        <div className="flex flex-wrap items-start justify-between gap-[0.5rem]">
+        <div className="flex flex-wrap items-center justify-between gap-[0.5rem]">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" size="sm" onClick={() => download("md")} disabled={busy === "md"}>
-                <FileText className="h-3.5 w-3.5" /> Markdown
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => download("pdf")} disabled={busy === "pdf"}>
-                <Download className="h-3.5 w-3.5" /> PDF
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => download("json")} disabled={busy === "json"}>
-                <FileJson className="h-3.5 w-3.5" /> JSON
-              </Button>
-              <Button variant="outline" size="sm" onClick={copyShareLink}>
-                <Share2 className="h-3.5 w-3.5" /> Share
-              </Button>
+              {/* One Export menu instead of four competing buttons: the
+                  downloads and the share link are one job — taking this
+                  report somewhere else. Run again stays visible because it
+                  is the next thing a person does here, not filing. */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" size="sm" aria-label="Export or share this report">
+                    <Download className="h-3.5 w-3.5" /> Export
+                    <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuItem
+                    disabled={busy === "md"}
+                    onSelect={() => {
+                      void download("md");
+                    }}
+                  >
+                    <FileText className="h-3.5 w-3.5" /> Markdown
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={busy === "pdf"}
+                    onSelect={() => {
+                      void download("pdf");
+                    }}
+                  >
+                    <Download className="h-3.5 w-3.5" /> PDF
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={busy === "json"}
+                    onSelect={() => {
+                      void download("json");
+                    }}
+                  >
+                    <FileJson className="h-3.5 w-3.5" /> JSON
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      void copyShareLink();
+                    }}
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                    {persisted ? "Copy share link" : "Copy report text"}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               {onRerun && !readOnly && (
                 <Button variant="outline" size="sm" onClick={onRerun} disabled={rerunBusy}>
                   {rerunBusy ? <RotateCw className="h-3.5 w-3.5 animate-spin" /> : <RotateCw className="h-3.5 w-3.5" />}
                   Run again
                 </Button>
               )}
-              {/* Deleting used to be an unlabelled bin icon in a row of outline
-                  buttons — the smallest, least visible thing in the header, for
-                  the only irreversible action on the page. It is now a named
-                  control that asks first. */}
+              {/* Deleting is the only irreversible action on the page, so it
+                  stays a named control that asks first — set apart from the
+                  Export menu rather than another filing option. */}
               {onDelete && (
                 <DeleteButton
                   tile={26}
@@ -180,7 +221,7 @@ export function Report({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-[0.5em] border-t border-border pt-[0.75rem] text-[0.75rem] text-ink-3">
+          <div className="flex flex-wrap items-center gap-[0.5em] text-[0.75rem] text-ink-3">
             <Badge variant="load">{counts.load} load-bearing</Badge>
             <Badge variant="structural">{counts.structural} structural</Badge>
             <Badge variant="light">{counts.light} light</Badge>

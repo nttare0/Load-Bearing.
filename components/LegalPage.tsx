@@ -1,13 +1,11 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 
 /**
  * The shell both legal pages use.
  *
- * The banner is not decoration. Nothing on this site collects an account, a card,
+ * The note at the top is not decoration. Nothing on this site collects an account, a card,
  * or an address, and the text below describes that honestly — but it is written
  * by an engineer describing software, not by a lawyer, and it says so at the top
  * rather than in a footnote.
@@ -38,41 +36,30 @@ export function LegalPage({
         <p className="text-[0.75rem] text-ink-3">Last updated {updated}</p>
       </header>
 
-      <Card className="mb-[1rem] gap-[0.5rem] border-[var(--to-warning)] bg-transparent py-[0.75rem] shadow-none">
-        <CardContent className="flex flex-col gap-[0.375rem] px-[0.75rem]">
-          <Badge
-            variant="outline"
-            className="w-fit border-[var(--to-warning)] text-[0.625rem] text-[var(--to-warning)]"
-          >
-            Placeholder — needs your review
-          </Badge>
-          <p className="text-[0.8125rem] leading-[1.55] text-ink-2">
-            This page describes how the software actually behaves, written by the people who built
-            it. It is <strong className="font-medium text-foreground">not legal advice</strong> and
-            has not been reviewed by a lawyer. Replace or review it before you rely on it, and add
-            the operator&apos;s real name, address and contact details where marked.
-          </p>
-        </CardContent>
-      </Card>
+      <div className="mb-[1rem] flex gap-[0.625rem] rounded-[var(--to-radius-sm)] border-l-2 border-[var(--to-warning)] bg-[var(--to-surface-2)] px-[0.75rem] py-[0.625rem]">
+        <TriangleAlert aria-hidden className="mt-[0.125rem] size-4 shrink-0 text-[var(--to-warning)]" />
+        <p className="text-[0.8125rem] leading-[1.55] text-ink-2">
+          <strong className="font-medium text-foreground">Draft — not legal advice.</strong>{" "}
+          This page describes how the software actually behaves and has not been reviewed by a
+          lawyer. Review it, and add the operator&apos;s real name, address and contact details
+          where marked, before you rely on it.
+        </p>
+      </div>
 
       <p className="mb-[1rem] text-[0.875rem] leading-[1.6] text-ink-2">{summary}</p>
 
-      <div className="flex flex-col gap-[0.75rem]">
+      <div className="flex flex-col gap-[1.25rem]">
         {sections.map((section) => (
-          <Card key={section.heading} className="gap-[0.375rem] border-[var(--to-border)] bg-transparent py-[0.75rem] shadow-none">
-            <CardHeader className="px-[0.75rem]">
-              <CardTitle className="text-[0.875rem] font-medium text-foreground">
-                {section.heading}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-[0.5rem] px-[0.75rem]">
-              {section.body.map((paragraph) => (
-                <p key={paragraph} className="text-[0.8125rem] leading-[1.6] text-ink-2">
-                  {paragraph}
-                </p>
-              ))}
-            </CardContent>
-          </Card>
+          <section key={section.heading} className="border-t border-[var(--to-border)] pt-[0.875rem]">
+            <h2 className="text-[0.9375rem] font-medium leading-[1.4] text-foreground">
+              {section.heading}
+            </h2>
+            {section.body.map((paragraph) => (
+              <p key={paragraph} className="mt-[0.375rem] text-[0.875rem] leading-[1.65] text-ink-2">
+                {paragraph}
+              </p>
+            ))}
+          </section>
         ))}
       </div>
 
