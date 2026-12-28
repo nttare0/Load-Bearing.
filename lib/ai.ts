@@ -11,17 +11,26 @@ import {
   generateStructured,
   takeModelSubstitution,
 } from "./gemini";
+import {
+  openaiCred,
+  openaiModel,
+  generate as generateOpenAI,
+  generateStructured as generateOpenAIStructured,
+} from "./openai";
+import { providerLabel } from "./byok";
 
 /**
  * Thin wrapper around one structured AI call: ask, validate, retry once
  * if the model colours outside the schema.
  *
- * Two providers, one interface. Claude stays the default when both keys are
- * present — this app's prompts and its web-search pass were written against it
- * — and Gemini does the same work when it is the key that exists.
+ * Every provider, one interface. Claude stays the default when its key is
+ * present — this app's prompts and its web-search pass were written against
+ * it. Otherwise an OpenAI key (direct, or a compatible endpoint such as
+ * OpenRouter or DeepSeek) or a Gemini key does the same work through the
+ * same passes; a visitor's own key, in any of those shapes, decides alone.
  */
 
-export type Provider = "anthropic" | "gemini";
+export type Provider = "anthropic" | "gemini" | "openai" | "openai-compatible";
 
 export const CLAUDE_MODELS = [
   process.env.ANTHROPIC_MODEL ?? "claude-sonnet-4-6",
@@ -31,7 +40,10 @@ export const CLAUDE_MODELS = [
 
 /** The model name the current provider will use. */
 export function MODEL(): string {
-  return provider() === "gemini" ? geminiModel() : CLAUDE_MODELS[0];
+  const active = provider();
+  if (active === "gemini") return geminiModel();
+  if (active === "openai" || active === "openai-compatible") return openaiModel();
+  return CLAUDE_MODELS[0];
 }
 
 export function provider(): Provider {
@@ -39,8 +51,14 @@ export function provider(): Provider {
   const visitor = visitorCredential();
   if (visitor) return visitor.provider;
   if (process.env.ANTHROPIC_API_KEY) return "anthropic";
+  if (openaiCred()) return "openai";
   if (geminiKey()) return "gemini";
   return "anthropic";
+}
+
+/** The human name of the active provider, for notes and health text. */
+export function providerName(): string {
+  return providerLabel(provider());
 }
 
 /** The Anthropic key in play: the visitor's, or the deployment's. */
@@ -52,7 +70,7 @@ export function anthropicKey(): string | null {
 
 export function hasApiKey(): boolean {
   if (visitorCredential()) return true;
-  return Boolean(process.env.ANTHROPIC_API_KEY ?? geminiKey());
+  return Boolean(process.env.ANTHROPIC_API_KEY ?? openaiCred() ?? geminiKey());
 }
 
 /** What the health route reports. Never includes a key. */
@@ -107,7 +125,9 @@ export async function structuredPass<Schema extends z.ZodType>(opts: {
   /** How hard to think. Gemini accepts low | medium | high; Claude ignores it. */
   thinkingLevel?: string | null;
 }): Promise<StructuredResult<z.infer<Schema>>> {
-  if (provider() === "gemini") return geminiPass(opts);
+  const active = provider();
+  if (active === "gemini") return geminiPass(opts);
+  if (active === "openai" || active === "openai-compatible") return openaiPass(opts);
 
   const attempts = opts.attempts ?? 2;
   const anthropic = client();
@@ -208,6 +228,53 @@ async function geminiPass<Schema extends z.ZodType>(opts: {
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
+/**
+ * The same pass on an OpenAI / OpenAI-compatible endpoint. The endpoint is
+ * told to answer in JSON (strictly, where it honours that); the Zod gate is
+ * what actually guarantees the shape, exactly as on the other providers.
+ */
+async function openaiPass<Schema extends z.ZodType>(opts: {
+  system: string;
+  user: string;
+  schema: Schema;
+  maxTokens?: number;
+  attempts?: number;
+  thinkingLevel?: string | null;
+}): Promise<StructuredResult<z.infer<Schema>>> {
+  const attempts = opts.attempts ?? 2;
+  let lastError: unknown = null;
+  let prompt = opts.user;
+
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      const result = await generateOpenAIStructured(opts.schema, {
+        system: opts.system,
+        user: prompt,
+        maxTokens: opts.maxTokens ?? 4096,
+        temperature: 0.2,
+        thinkingLevel: opts.thinkingLevel,
+      });
+      if (result.truncated) {
+        throw new Error("the reply was cut off at the token limit");
+      }
+      return {
+        data: result.data as z.infer<Schema>,
+        model: result.model,
+        ...(result.substitution ? { substitution: result.substitution } : {}),
+        inputTokens: result.inputTokens,
+        outputTokens: result.outputTokens,
+        retries: attempt,
+      };
+    } catch (error) {
+      lastError = error;
+      const messageText = error instanceof Error ? error.message : String(error);
+      prompt = `${opts.user}\n\n---\nYour previous reply did not match the required JSON schema. The validator said:\n${messageText}\n\nReturn only the JSON object, with every field present and every enum value spelled exactly as defined.`;
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
 /** One prose call, provider-agnostic. Used by the research route. */
 export async function prose(opts: {
   system: string;
@@ -230,6 +297,17 @@ export async function prose(opts: {
       thinkingLevel: opts.thinkingLevel,
     });
     return { text: result.text, model: result.model };
+  }
+
+  if (provider() === "openai" || provider() === "openai-compatible") {
+    const result = await generateOpenAI({
+      system: opts.system,
+      turns: opts.turns,
+      maxTokens: opts.maxTokens ?? 1024,
+      temperature: 0.3,
+      thinkingLevel: opts.thinkingLevel,
+    });
+    return { text: result.text.trim(), model: result.model };
   }
 
   const response = await client().messages.create({

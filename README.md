@@ -99,7 +99,7 @@ npm run dev
 
 Open <http://localhost:3000>.
 
-**With no `ANTHROPIC_API_KEY`** the app runs in **demo mode**: the worked example from the build plan (the
+**With no API key at all** the app runs in **demo mode**: the worked example from the build plan (the
 $9/month budgeting app) streams through the real pipeline shape, and the UI is fully clickable. Nothing is
 faked as if it were your analysis — the report says demo mode in its notes.
 
@@ -108,8 +108,12 @@ faked as if it were your analysis — the report says demo mode in its notes.
 ### Environment
 
 ```bash
-ANTHROPIC_API_KEY=            # required for live analysis
+ANTHROPIC_API_KEY=            # one of these three is required for live analysis
 ANTHROPIC_MODEL=              # optional, defaults to claude-sonnet-4-6
+OPENAI_API_KEY=               # OpenAI, or any OpenAI-compatible service
+OPENAI_BASE_URL=              # optional: point that key at another endpoint
+OPENAI_MODEL=                 # optional, defaults to gpt-5-mini
+GEMINI_API_KEY=               # Google AI Studio
 
 SUPABASE_URL=                 # optional: enables saved reports + share links
 SUPABASE_SERVICE_ROLE_KEY=    # server-side only, never exposed to the browser
@@ -317,31 +321,51 @@ The report text is parsed without a model pass. Asking a second model to
 summarise a simulation would put a third layer of invention between the user and
 the guess.
 
-## Two providers, one interface
+## Any provider, auto-configured
 
 `lib/ai.ts` exposes one `structuredPass` and one `prose` call. Behind them sit
-Claude and Gemini, and the app picks:
+every provider the app can speak to, and picking one is automatic — the kind of
+key in hand is enough:
 
-- **Claude** when `ANTHROPIC_API_KEY` is set — it stays the default, because the
-  pipeline's prompts and its web-search pass were written against it.
+- **Claude** when `ANTHROPIC_API_KEY` is set — it stays the deployment default,
+  because the pipeline's prompts and its web-search pass were written against
+  it. Keys look like `sk-ant-…`; the model defaults to `claude-sonnet-4-6`.
+- **OpenAI** when `OPENAI_API_KEY` is set and no Claude key is — `sk-…` keys,
+  model `gpt-5-mini` unless `OPENAI_MODEL` says otherwise.
+- **Any OpenAI-compatible service** on the same wire protocol: OpenRouter,
+  DeepSeek, Groq, xAI, Mistral, or your own gateway (`OPENAI_BASE_URL`).
+  `lib/openai.ts` is a plain `fetch` client (streamed SSE, no SDK), asking for
+  strict `json_schema` output where the endpoint honours it and falling back
+  to plain JSON the caller-side Zod gate still validates.
 - **Gemini** when that is the only key — `GEMINI_API_KEY` (or
-  `GOOGLE_GENERATIVE_AI_API_KEY` / `GOOGLE_API_KEY`), over Gemini's REST API with
-  no extra SDK. Schema-constrained output uses `responseJsonSchema` from
-  `z.toJSONSchema`, so the same Zod schemas gate both providers. Temperature is
-  held at 0.2 for the extraction and scoring passes: the same plan should read
-  the same way twice. The model list starts at `gemini-3.8-flash`; the 2.x line
-  is retired for accounts created recently and answers with "no longer
-  available to new users" rather than a 404, so it is not offered as a fallback.
+  `GOOGLE_GENERATIVE_AI_API_KEY` / `GOOGLE_API_KEY`), over Gemini's REST API
+  with no extra SDK. Schema-constrained output uses `responseJsonSchema` from
+  `z.toJSONSchema`, so the same Zod schemas gate every provider. Temperature
+  is held at 0.2 for the extraction and scoring passes: the same plan should
+  read the same way twice. The model list starts at `gemini-3.8-flash`; the
+  2.x line is retired for accounts created recently and answers with "no
+  longer available to new users" rather than a 404, so it is not offered as a
+  fallback.
+
+**Bring your own key, any kind.** Settings detects the provider from the key's
+shape — `sk-ant-…`, `AIza…`, `sk-…`, plus the well-known compatible prefixes
+(`sk-or-v1-…`, `gsk_…`, `xai-…`, DeepSeek's hex keys) — fills in that service's
+base URL and a starting model, and sends all three along on every request.
+Nothing is ever configured by hand unless you want a different model. A
+compatible service with an unrecognisable key still works: choose
+**Compatible** in Settings and give its base URL and model. Visitor base URLs
+must be public https addresses — the server re-validates, so a pasted key can
+never aim the deployment at `localhost` or cloud metadata.
 
 `GOOGLE_CLOUD_PROJECT` is **not a credential** — it names the Google Cloud
 project a key belongs to. `/api/health` reports it (`provider`, `model`,
 `project`) so a key that belongs to the wrong project is a one-request diagnosis
 instead of a mystery.
 
-**One honest gap:** Gemini is not given a web-search tool here, so when Gemini is
-the provider the evidence pass returns nothing and says so — every claim stays
-`unverified` rather than receiving a citation nobody opened. Run on Claude if you
-want the web check.
+**One honest gap:** only Claude is given a web-search tool here, so on any
+other provider the evidence pass returns nothing and says so — every claim
+stays `unverified` rather than receiving a citation nobody opened. Run on
+Claude if you want the web check.
 
 ## One workspace, one thread
 

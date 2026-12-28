@@ -1,4 +1,11 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import {
+  inferProvider,
+  normalizeHttpsBaseUrl,
+  OPENAI_BASE_URL,
+  OPENAI_DEFAULT_MODEL,
+  type ProviderId,
+} from "./byok";
 
 /**
  * Whose key a request runs on.
@@ -18,8 +25,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
  */
 
 export type VisitorCredential = {
-  provider: "anthropic" | "gemini";
+  provider: ProviderId;
   key: string;
+  baseUrl?: string;
+  model?: string;
 };
 
 type Store = { credential: VisitorCredential | null };
@@ -36,19 +45,6 @@ export function visitorCredential(): VisitorCredential | null {
   return store.getStore()?.credential ?? null;
 }
 
-/** Same key shapes the browser checks for; a bad header is ignored, not trusted. */
-const SHAPES: { provider: VisitorCredential["provider"]; pattern: RegExp }[] = [
-  { provider: "anthropic", pattern: /^sk-ant-[A-Za-z0-9_-]{20,}$/ },
-  { provider: "gemini", pattern: /^AIza[A-Za-z0-9_-]{30,}$/ },
-];
-
-function infer(key: string): VisitorCredential["provider"] | null {
-  for (const shape of SHAPES) if (shape.pattern.test(key)) return shape.provider;
-  if (key.startsWith("sk-ant-")) return "anthropic";
-  if (key.startsWith("AIza")) return "gemini";
-  return null;
-}
-
 /**
  * Read the credential a request carries, and refuse anything malformed.
  *
@@ -57,6 +53,14 @@ function infer(key: string): VisitorCredential["provider"] | null {
  * a key was sent but is not a key — because quietly falling back to the
  * deployment's key would spend the operator's budget on a request the visitor
  * meant to pay for.
+ *
+ * Provider inference is shared with the browser (`lib/byok`), so the key
+ * Settings accepted is the key the server accepts. An explicit
+ * `openai-compatible` claim wins over a plain OpenAI inference for the same
+ * reason it does in the browser: compatible services issue OpenAI-shaped
+ * keys, and the base URL header says where this one belongs. That URL is
+ * re-validated here — a header is not trusted just because the client that
+ * sent it passed its own check.
  */
 export function credentialFrom(request: Request): {
   credential: VisitorCredential | null;
@@ -72,23 +76,79 @@ export function credentialFrom(request: Request): {
     return { credential: null, error: "That key looks malformed. Paste it again in Settings." };
   }
 
-  const inferred = infer(key);
-  if (!inferred) {
+  const inferred = inferProvider(key);
+  const claimedRaw = request.headers.get("x-llm-provider")?.trim() ?? "";
+  const claimed: ProviderId | "auto" | null =
+    claimedRaw === "anthropic" ||
+    claimedRaw === "gemini" ||
+    claimedRaw === "openai" ||
+    claimedRaw === "openai-compatible" ||
+    claimedRaw === "auto"
+      ? claimedRaw
+      : null;
+
+  const compatibleClaim = claimed === "openai-compatible" && (inferred === "openai" || inferred === null);
+  const effective: ProviderId | null = compatibleClaim ? "openai-compatible" : inferred;
+
+  if (!effective) {
     return {
       credential: null,
-      error: "That key is not an Anthropic (sk-ant-…) or Google AI Studio (AIza…) key.",
+      error:
+        "That key is not an Anthropic (sk-ant-…), Google AI Studio (AIza…), or OpenAI (sk-…) key. For another OpenAI-compatible service, choose Compatible in Settings and add its base URL and a model.",
     };
   }
 
-  const claimed = request.headers.get("x-llm-provider");
-  if (claimed && claimed !== inferred) {
+  if (claimed && claimed !== "auto" && claimed !== effective) {
     return {
       credential: null,
-      error: `The key you sent is a ${inferred} key, but it was labelled ${claimed}.`,
+      error: `The key you sent is a ${effective} key, but it was labelled ${claimed}.`,
     };
   }
 
-  return { credential: { provider: inferred, key } };
+  if (effective === "anthropic" || effective === "gemini") {
+    return { credential: { provider: effective, key } };
+  }
+
+  // OpenAI / OpenAI-compatible: resolve where this request goes. Native
+  // OpenAI defaults are filled here so a bare sk-… key works with no
+  // further settings; a compatible endpoint must name its base and model.
+  const baseHeader = request.headers.get("x-llm-base-url")?.trim() ?? "";
+  const modelHeader = request.headers.get("x-llm-model")?.trim() ?? "";
+
+  if (modelHeader && (/\s/.test(modelHeader) || modelHeader.length > 120)) {
+    return { credential: null, error: "That model name looks malformed. Copy it exactly as the provider lists it." };
+  }
+
+  let baseUrl: string | undefined;
+  if (baseHeader) {
+    const normalized = normalizeHttpsBaseUrl(baseHeader);
+    if (!normalized) {
+      return {
+        credential: null,
+        error: "That base URL is not a public https address, so the server will not call it. Check it in Settings.",
+      };
+    }
+    baseUrl = normalized;
+  } else if (effective === "openai") {
+    baseUrl = OPENAI_BASE_URL;
+  }
+
+  const model = modelHeader || (effective === "openai" ? OPENAI_DEFAULT_MODEL : "");
+
+  if (!baseUrl) {
+    return {
+      credential: null,
+      error: "An OpenAI-compatible key needs a base URL. Add it in Settings, or pick a preset there.",
+    };
+  }
+  if (!model) {
+    return {
+      credential: null,
+      error: "An OpenAI-compatible key needs a model name. Add it in Settings, or pick a preset there.",
+    };
+  }
+
+  return { credential: { provider: effective, key, baseUrl, model } };
 }
 
 function readCookie(header: string, name: string): string {

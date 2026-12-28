@@ -1,5 +1,5 @@
-import { describeProvider } from "@/lib/ai";
-import { GEMINI_MODELS, generate } from "@/lib/gemini";
+import { describeProvider, prose } from "@/lib/ai";
+import { GEMINI_MODELS } from "@/lib/gemini";
 import { credentialFrom, withVisitor } from "@/lib/visitor";
 import { credentialNote } from "@/lib/byok";
 import { describeComposio } from "@/lib/composio";
@@ -51,41 +51,34 @@ export async function POST(request: Request) {
 
   return withVisitor(credential, async () => {
     try {
-      if (credential.provider === "gemini") {
-        // Ask the requested model, then whatever the account can see: the answer
-        // to "does this key work" is not the same as "does it work on 3.8".
-        const result = await generate({
-          system: "Answer with one word.",
-          user: "Say OK.",
-          maxTokens: 32,
-          temperature: 0,
-          thinkingLevel: "",
-        });
-        return Response.json({
-          ok: true,
-          provider: "gemini",
-          model: result.model,
-          ms: Date.now() - started,
-          note:
-            result.model === GEMINI_MODELS[0]
-              ? null
-              : `This key answered from ${result.model}. ${GEMINI_MODELS[0]} was unavailable — likely out of quota on a free-tier key.`,
-        });
-      }
-
-      // Anthropic: the cheapest real call is a one-token reply. The SDK retries
-      // a bad key a few times on its own, so a failure here means rejected.
-      const { prose } = await import("@/lib/ai");
-      const { text } = await prose({
+      // One real call, whichever provider the key turned out to be: the same
+      // `prose` pass the app itself makes, so "the key works" means the key
+      // works here. The token budget stays generous — a reasoning model can
+      // spend a 16-token budget entirely on thinking and reply with nothing.
+      const { text, model } = await prose({
         system: "Answer with one word.",
         turns: [{ role: "user", content: "Say OK." }],
-        maxTokens: 16,
+        maxTokens: 256,
       });
+      const ms = Date.now() - started;
+      if (!text.trim()) {
+        return Response.json({
+          ok: false,
+          provider: credential.provider,
+          model,
+          ms,
+          reason: "The key was accepted, but the model replied with nothing.",
+        });
+      }
       return Response.json({
-        ok: Boolean(text),
-        provider: "anthropic",
-        ms: Date.now() - started,
-        note: text ? null : "The key worked but the model returned nothing.",
+        ok: true,
+        provider: credential.provider,
+        model,
+        ms,
+        note:
+          credential.provider === "gemini" && model !== GEMINI_MODELS[0]
+            ? `This key answered from ${model}. ${GEMINI_MODELS[0]} was unavailable — likely out of quota on a free-tier key.`
+            : null,
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -93,8 +86,8 @@ export async function POST(request: Request) {
         ok: false,
         provider: credential.provider,
         ms: Date.now() - started,
-        // Google and Anthropic both say what is wrong in their own words; those
-        // words are the whole value of this endpoint.
+        // Providers say what is wrong in their own words; for anything the
+        // explainer below does not recognise, those words are kept.
         reason: explain(message),
       });
     }
