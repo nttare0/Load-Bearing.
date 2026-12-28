@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fetchPulls, GITHUB_REPO, parsePulls } from "../lib/github";
+import { fetchPulls, GITHUB_REPO, parsePulls, relativeTime, summarizePulls } from "../lib/github";
 
 /**
  * The side panel's pull-request list, at the fetch boundary. The mapping
@@ -72,4 +72,30 @@ test("fetchPulls asks GitHub for this repo, newest first, and maps the answer", 
 test("a failed answer throws, so the panel can say GitHub was unreachable", async () => {
   const stub = async () => ({ ok: false, status: 503, json: async () => ({}) }) as Response;
   await assert.rejects(fetchPulls(stub as typeof fetch), /GitHub answered 503/);
+});
+
+test("updated_at passes through to the row, and a missing one reads empty", () => {
+  const rows = parsePulls([
+    { number: 1, title: "One", html_url: "u1", state: "open", merged_at: null, updated_at: "2026-12-28T10:00:00Z" },
+    { number: 2, title: "Two", html_url: "u2", state: "open", merged_at: null },
+  ]);
+  assert.equal(rows[0].updatedAt, "2026-12-28T10:00:00Z");
+  assert.equal(rows[1].updatedAt, "");
+});
+
+test("the header counts each state", () => {
+  const rows = parsePulls(payload);
+  assert.deepEqual(summarizePulls(rows), { open: 1, merged: 1, closed: 1 });
+  assert.deepEqual(summarizePulls([]), { open: 0, merged: 0, closed: 0 });
+});
+
+test("relative time is coarse, and honest about garbage", () => {
+  const now = new Date("2026-12-28T12:00:00Z");
+  assert.equal(relativeTime("2026-12-28T11:59:30Z", now), "just now");
+  assert.equal(relativeTime("2026-12-28T11:45:00Z", now), "15m ago");
+  assert.equal(relativeTime("2026-12-28T09:00:00Z", now), "3h ago");
+  assert.equal(relativeTime("2026-12-25T12:00:00Z", now), "3d ago");
+  assert.equal(relativeTime("2026-09-28T12:00:00Z", now), "3mo ago");
+  assert.equal(relativeTime("not a date", now), "");
+  assert.equal(relativeTime("", now), "");
 });
