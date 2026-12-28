@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { SettingsPage } from "@/components/SettingsPage";
 import type { ComposioApp } from "@/components/Connectors";
-import { readSettings, llmHeaders, writeSettings, type LlmSettings, type LlmSettings as Settings } from "@/lib/byok";
+import { EMPTY_SETTINGS, readSettings, llmHeaders, writeSettings, type LlmSettings, type LlmSettings as Settings } from "@/lib/byok";
 import { DEFAULT_EFFORT, isEffort, type Effort } from "@/lib/effort";
 
 /**
@@ -21,7 +21,7 @@ import { DEFAULT_EFFORT, isEffort, type Effort } from "@/lib/effort";
 const LS_THINKING = "load-bearing:thinking";
 
 export function SettingsScreen() {
-  const [llm, setLlm] = useState<LlmSettings>({ provider: "auto", key: "", remember: true });
+  const [llm, setLlm] = useState<LlmSettings>(EMPTY_SETTINGS);
   const [thinking, setThinking] = useState<Effort>(DEFAULT_EFFORT);
   const [mode, setMode] = useState<"demo" | "live" | null>(null);
   const [model, setModel] = useState<string | null>(null);

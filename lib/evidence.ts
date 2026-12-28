@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { EvidenceItemSchema, type EvidenceItem } from "./schema";
-import { client, MODEL, provider } from "./ai";
+import { client, MODEL, provider, providerName } from "./ai";
 
 /**
  * Web evidence. This pass is deliberately separate from the scoring passes:
@@ -56,15 +56,15 @@ Rules:
 - "supports" = backs the claim. "contradicts" = the page says otherwise. "inconclusive" = related but does not settle it.
 - Include every claim ref you were given that has at least one source. Do not add claims that were not in the list.`;
 
-  // Gemini cannot be handed the web_search tool through this REST call, so it
-  // reports nothing rather than pretending: every claim stays unverified, and
-  // the note says which provider caused that. Better an honest gap than a
-  // fabricated citation.
-  if (provider() === "gemini") {
+  // Only the Anthropic web_search tool is wired up here. Every other
+  // provider reports nothing rather than pretending: every claim stays
+  // unverified, and the note says which provider caused that. Better an
+  // honest gap than a fabricated citation.
+  if (provider() !== "anthropic") {
     return {
       evidence: [],
       notes: [
-        "Web check skipped: the Gemini provider has no search tool wired up here, so nothing was verified online. Every claim stays unverified until you check it.",
+        `Web check skipped: the ${providerName()} provider has no search tool wired up here, so nothing was verified online. Every claim stays unverified until you check it.`,
       ],
     };
   }

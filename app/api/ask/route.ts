@@ -1,4 +1,4 @@
-import { hasApiKey, prose } from "@/lib/ai";
+import { hasApiKey, prose, providerName } from "@/lib/ai";
 import { credentialFrom, withVisitor } from "@/lib/visitor";
 import { thinkingFor } from "@/lib/effort";
 import type { Analysis } from "@/lib/schema";
@@ -147,7 +147,7 @@ ${context.notes?.length ? `\nPipeline notes:\n${context.notes.map((n) => `- ${n}
       return Response.json({ error: "The model is rate-limiting right now. Wait a minute." }, { status: 429 });
     }
     if (/api[_ ]?key|authentication|401/i.test(message)) {
-      return Response.json({ error: "The Anthropic key was rejected." }, { status: 401 });
+      return Response.json({ error: `The ${providerName()} key was rejected.` }, { status: 401 });
     }
     return Response.json({ error: "Research failed. The reports are untouched." }, { status: 502 });
   }

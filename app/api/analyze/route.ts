@@ -1,5 +1,6 @@
 import { runPipeline } from "@/lib/pipeline";
-import { hasApiKey } from "@/lib/ai";
+import { hasApiKey, providerName } from "@/lib/ai";
+import { providerLabel } from "@/lib/byok";
 import { NOT_A_PLAN_RESPONSE } from "@/lib/prompts";
 import { saveAnalysis } from "@/lib/store";
 import { demoAnalysis } from "@/lib/demo";
@@ -91,7 +92,10 @@ export async function POST(request: Request) {
       } catch (error) {
         const message =
           error instanceof Error ? error.message : "The analysis failed for an unknown reason.";
-        send({ type: "error", message: humanise(message) });
+        send({
+          type: "error",
+          message: humanise(message, credential ? providerLabel(credential.provider) : providerName()),
+        });
       } finally {
         controller.close();
       }
@@ -108,9 +112,9 @@ export async function POST(request: Request) {
   });
 }
 
-function humanise(message: string): string {
+function humanise(message: string, who: string): string {
   if (/api[_ ]?key|authentication|401/i.test(message)) {
-    return "The Anthropic API key was rejected. Check ANTHROPIC_API_KEY in your environment.";
+    return `The ${who} API key was rejected. Check the key in Settings, or the deployment's environment variable for it.`;
   }
   if (/rate|429|overloaded|529/i.test(message)) {
     return "The AI provider is rate-limiting right now. Wait a minute and run it again.";

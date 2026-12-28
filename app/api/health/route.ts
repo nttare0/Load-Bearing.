@@ -1,4 +1,5 @@
 import { describeProvider, provider } from "@/lib/ai";
+import { generate as generateOpenAI } from "@/lib/openai";
 import { geminiKey, generate, generateStructured } from "@/lib/gemini";
 import { z } from "zod";
 import { storageMode } from "@/lib/store";
@@ -59,7 +60,12 @@ export async function GET(request: Request) {
       ...ai,
       storage: await storageMode(),
       composio: describeComposio(),
-      check: ai.provider === "gemini" ? await checkGemini() : { ran: false, note: "no live check for this provider" },
+      check:
+        ai.provider === "gemini"
+          ? await checkGemini()
+          : ai.provider === "openai" || ai.provider === "openai-compatible"
+            ? await checkOpenAI()
+            : { ran: false, note: "no live check for this provider" },
       time: new Date().toISOString(),
     });
   }
@@ -133,6 +139,35 @@ async function checkGeminiSchema(): Promise<{
       answeredBy: result.model,
       ...(result.substitution ? { substituted: result.substitution } : {}),
       text: JSON.stringify(result.data),
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { ran: true, ok: false, ms: Date.now() - started, error: clean(message) };
+  }
+}
+
+async function checkOpenAI(): Promise<{
+  ran: boolean;
+  ok: boolean;
+  ms: number;
+  answeredBy?: string;
+  substituted?: { asked: string; answered: string; reason: string };
+  error?: string;
+}> {
+  if (provider() !== "openai" && provider() !== "openai-compatible") {
+    return { ran: false, ok: false, ms: 0, error: "openai is not the active provider" };
+  }
+
+  const started = Date.now();
+  try {
+    const result = await generateOpenAI({ user: "Reply with the single word: ok", maxTokens: 256, temperature: 0 });
+    return {
+      ran: true,
+      ok: result.text.trim().length > 0,
+      ms: Date.now() - started,
+      answeredBy: result.model,
+      ...(result.substitution ? { substituted: result.substitution } : {}),
+      ...(result.text.trim().length ? {} : { error: "the model returned an empty reply" }),
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

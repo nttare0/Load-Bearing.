@@ -25,10 +25,16 @@ import { eraseLocal, formatBytes, localUsage } from "@/lib/erase";
 import { EFFORTS, THINKING, type Effort } from "@/lib/effort";
 import {
   BYOK_STORAGE,
+  COMPATIBLE_PRESETS,
   EMPTY_SETTINGS,
+  OPENAI_BASE_URL,
+  OPENAI_DEFAULT_MODEL,
   checkKey,
+  compatiblePresetForKey,
   credentialNote,
+  inferProvider,
   maskKey,
+  providerLabel,
   type LlmSettings,
   type ProviderId,
 } from "@/lib/byok";
@@ -114,7 +120,23 @@ export function SettingsPage({
   const dirty =
     draft.key !== settings.key ||
     draft.provider !== settings.provider ||
+    draft.baseUrl !== settings.baseUrl ||
+    draft.model !== settings.model ||
     draft.remember !== settings.remember;
+
+  // What the saved key turns out to be, for the note under the actions. The
+  // draft's own check is about half-typed pastes; the saved one is the fact.
+  const savedCheck = checkKey(settings);
+  const savedProvider: ProviderId = savedCheck.ok ? savedCheck.provider : (inferProvider(settings.key) ?? "openai");
+
+  // The OpenAI-family fields show when the choice or the key shape says so:
+  // an explicit pick, or whatever detection made of the paste so far.
+  const familyChoice: ProviderId | "auto" | null = checked.ok
+    ? checked.provider
+    : draft.provider !== "auto"
+      ? draft.provider
+      : inferProvider(draft.key);
+  const showFamilyFields = familyChoice === "openai" || familyChoice === "openai-compatible";
 
   const connectors = useConnectors({ mode, model, storage, composio });
 
@@ -318,7 +340,9 @@ export function SettingsPage({
                 <p className="text-[0.8125rem] leading-[1.55] text-ink-2">
                               This deployment runs on a free key, which buys about four plans a day. Paste your
                               own and every report runs on it instead — the deployment&apos;s quota stops being
-                              yours to spend.
+                              yours to spend. Anthropic, Google Gemini, OpenAI, or any OpenAI-compatible service
+                              (OpenRouter, DeepSeek, Groq, xAI, Mistral…): the kind is detected from the key itself,
+                              so there is nothing to configure first.
                             </p>
 
                             {/* The field, at input size, with its actions beside it. */}
@@ -341,7 +365,7 @@ export function SettingsPage({
                                     setDraft((d) => ({ ...d, key: event.target.value }));
                                     setResult(null);
                                   }}
-                                  placeholder="sk-ant-… or AIza…"
+                                  placeholder="sk-ant-…, AIza…, or sk-…"
                                   spellCheck={false}
                                   autoComplete="off"
                                   autoCapitalize="off"
@@ -373,8 +397,19 @@ export function SettingsPage({
                               {draft.key.trim() && checked.ok && (
                                 <p className="flex items-center gap-[0.3125rem] text-[0.75rem] text-ink-3">
                                   <Check aria-hidden className="size-3.5 shrink-0 text-[var(--to-success)]" />
-                                  Looks like a{" "}
-                                  {checked.provider === "gemini" ? "Google AI Studio" : "Anthropic"} key.
+                                  {(() => {
+                                    const preset =
+                                      checked.provider === "openai-compatible"
+                                        ? compatiblePresetForKey(draft.key)
+                                        : null;
+                                    const label = preset ? preset.label : providerLabel(checked.provider);
+                                    const article = /^[aeiou]/i.test(label) ? "an" : "a";
+                                    return (
+                                      <>
+                                        Looks like {article} {label} key.
+                                      </>
+                                    );
+                                  })()}
                                 </p>
                               )}
                             </div>
@@ -383,7 +418,7 @@ export function SettingsPage({
                             <div className="flex flex-wrap items-center gap-[0.375rem]">
                               <span className="text-[0.6875rem] text-ink-3">Provider</span>
                               <div role="radiogroup" aria-label="Provider" className="flex gap-[0.25rem]">
-                                {(["auto", "anthropic", "gemini"] as const).map((choice) => (
+                                {["auto", "anthropic", "gemini", "openai", "openai-compatible"].map((choice) => (
                                   <button
                                     key={choice}
                                     type="button"
@@ -399,11 +434,95 @@ export function SettingsPage({
                                         : "border-[var(--to-border)] text-ink-3 hover:text-foreground"
                                     }`}
                                   >
-                                    {choice === "auto" ? "Detect" : choice === "anthropic" ? "Anthropic" : "Gemini"}
+                                    {choice === "auto"
+                                      ? "Detect"
+                                      : choice === "anthropic"
+                                        ? "Anthropic"
+                                        : choice === "gemini"
+                                          ? "Gemini"
+                                          : choice === "openai"
+                                            ? "OpenAI"
+                                            : "Compatible"}
                                   </button>
                                 ))}
                               </div>
                             </div>
+
+                            {showFamilyFields && (
+                              <div className="flex flex-col gap-[0.375rem]">
+                                {familyChoice === "openai-compatible" && (
+                                  <div className="flex flex-wrap items-center gap-[0.25rem]">
+                                    <span className="text-[0.6875rem] text-ink-3">Service</span>
+                                    {COMPATIBLE_PRESETS.map((preset) => (
+                                      <button
+                                        key={preset.id}
+                                        type="button"
+                                        aria-pressed={draft.baseUrl === preset.baseUrl}
+                                        onClick={() => {
+                                          setDraft((d) => ({
+                                            ...d,
+                                            provider: "openai-compatible",
+                                            baseUrl: preset.baseUrl,
+                                            model: preset.model,
+                                          }));
+                                          setResult(null);
+                                        }}
+                                        className={`rounded-[var(--to-radius-pill)] border px-[0.5rem] py-[0.0625rem] text-[0.6875rem] transition-colors ${
+                                          draft.baseUrl === preset.baseUrl
+                                            ? "border-[var(--to-border-strong)] bg-[var(--to-surface-2)] text-foreground"
+                                            : "border-[var(--to-border)] text-ink-3 hover:text-foreground"
+                                        }`}
+                                      >
+                                        {preset.label}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                                <label htmlFor="llm-base-url" className="text-[0.6875rem] font-medium text-ink-2">
+                                  Base URL{familyChoice === "openai" ? " (optional)" : ""}
+                                </label>
+                                <input
+                                  id="llm-base-url"
+                                  type="text"
+                                  value={draft.baseUrl}
+                                  onChange={(event) => {
+                                    setDraft((d) => ({ ...d, baseUrl: event.target.value }));
+                                    setResult(null);
+                                  }}
+                                  placeholder={familyChoice === "openai" ? OPENAI_BASE_URL : "https://…/v1"}
+                                  spellCheck={false}
+                                  autoComplete="off"
+                                  autoCapitalize="off"
+                                  className="rounded-[0.375rem] border border-[var(--to-border)] bg-[var(--to-bg)] px-[0.5rem] py-[0.25rem] font-mono text-[0.8125rem] text-foreground outline-none placeholder:text-ink-3 focus:border-[var(--to-border-strong)]"
+                                />
+                                <label htmlFor="llm-model" className="text-[0.6875rem] font-medium text-ink-2">
+                                  Model{familyChoice === "openai" ? " (optional)" : ""}
+                                </label>
+                                <input
+                                  id="llm-model"
+                                  type="text"
+                                  value={draft.model}
+                                  onChange={(event) => {
+                                    setDraft((d) => ({ ...d, model: event.target.value }));
+                                    setResult(null);
+                                  }}
+                                  placeholder={
+                                    familyChoice === "openai"
+                                      ? OPENAI_DEFAULT_MODEL
+                                      : (compatiblePresetForKey(draft.key)?.model ?? "the provider's model id")
+                                  }
+                                  spellCheck={false}
+                                  autoComplete="off"
+                                  autoCapitalize="off"
+                                  className="rounded-[0.375rem] border border-[var(--to-border)] bg-[var(--to-bg)] px-[0.5rem] py-[0.25rem] font-mono text-[0.8125rem] text-foreground outline-none placeholder:text-ink-3 focus:border-[var(--to-border-strong)]"
+                                />
+                                <p className="text-[0.6875rem] leading-[1.5] text-ink-3">
+                                  {familyChoice === "openai"
+                                    ? "Defaults to OpenAI itself. Point this at a proxy or gateway only if you run one."
+                                    : "Pick a service above, or paste its API root and a model id exactly as it lists them. The key is only ever sent to this address, over https."}
+                                </p>
+                              </div>
+                            )}
 
                             <label className="flex items-start gap-[0.375rem] text-[0.75rem] leading-[1.5] text-ink-3">
                               <input
@@ -484,11 +603,7 @@ export function SettingsPage({
 
                             <p className="border-t border-[var(--to-border)] pt-[0.5rem] text-[0.6875rem] leading-[1.55] text-ink-3">
                               {settings.key
-                                ? credentialNote(
-                                    (settings.provider === "anthropic" || settings.provider === "gemini"
-                                      ? settings.provider
-                                      : null) ?? "gemini"
-                                  )
+                                ? credentialNote(savedProvider)
                                 : `Saved keys live in this browser's storage under "${BYOK_STORAGE}". Nothing about a key is written into a report, a share link, or the server.`}
                             </p>
 
@@ -702,6 +817,8 @@ function KeyLinks() {
   const links = [
     { label: "Get a free Gemini key", href: "https://aistudio.google.com/apikey" },
     { label: "Anthropic API keys", href: "https://console.anthropic.com/settings/keys" },
+    { label: "OpenAI API keys", href: "https://platform.openai.com/api-keys" },
+    { label: "OpenRouter keys", href: "https://openrouter.ai/keys" },
   ];
   return (
     <ul className="flex flex-wrap gap-x-[0.75rem] gap-y-[0.125rem]">
