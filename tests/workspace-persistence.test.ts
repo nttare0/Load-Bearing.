@@ -312,6 +312,27 @@ test("a message keeps optional file metadata that survives a reload", () => {
   assert.deepEqual(result.kind === "ok" ? result.workspaces[0].messages[0].files : null, withFiles.messages[0].files);
 });
 
+test("an act summary turn survives a reload as its own kind", () => {
+  const workspace = createWorkspace("Acted");
+  const withAct = {
+    ...workspace,
+    messages: [
+      {
+        id: "m-act",
+        role: "assistant" as const,
+        kind: "act" as const,
+        text: "Sent the standup summary to #general.",
+        at: "2026-11-10T12:00:00.000Z",
+      },
+    ],
+  };
+  const raw = JSON.stringify([withAct]);
+
+  const result = withLocalStorage(storageReturning(raw), () => readWorkspacesResult());
+  assert.equal(result.kind, "ok");
+  assert.deepEqual(result.kind === "ok" ? result.workspaces[0].messages[0].kind : null, "act");
+});
+
 test("a message with malformed file metadata is rejected, not silently dropped", () => {
   const workspace = createWorkspace("Bad files");
   const bad = {

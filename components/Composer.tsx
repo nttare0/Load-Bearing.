@@ -5,6 +5,7 @@ import { Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import AIPrompt, { type PromptModel } from "@/components/ai-prompt";
 import { THINKING, type Effort } from "@/lib/effort";
+import { guessIntent, type Intent } from "@/lib/intent";
 import type { MessageFile } from "@/lib/workspace";
 
 /**
@@ -12,8 +13,9 @@ import type { MessageFile } from "@/lib/workspace";
  *
  * The box handles typing, attaching files, the effort menu and the send/stop
  * button. This component keeps what the box does not have: the strip under it
- * (where the work lands, how many reports there are, the live stage, Keep, and
- * whether the run is live or demo), and the two-step send.
+ * (where the work lands, how many reports there are, what this message looks
+ * like it will become, the live stage, Keep, and whether the run is live or
+ * demo), and the two-step send.
  *
  * Sending hands the text and the effort level to `onSend`. The page asks
  * `/api/intent` and dispatches to the pipeline or the research route; the
@@ -24,6 +26,16 @@ import type { MessageFile } from "@/lib/workspace";
 const LEVELS: Effort[] = ["quick", "think", "deep"];
 
 const levelLabel = (level: Effort) => THINKING[level].label;
+
+/**
+ * What the strip calls each destination. Short forms of INTENT_LABEL: the
+ * strip has one line, and "Acting in your connected apps" is the whole line.
+ */
+const DESTINATION_LABEL: Record<Intent, string> = {
+  plan: "Plan",
+  question: "Question",
+  act: "Act · connected apps",
+};
 
 const levelFromLabel = (label: string): Effort | null =>
   LEVELS.find((level) => levelLabel(level) === label) ?? null;
@@ -103,6 +115,10 @@ export function Composer({
 }) {
   const [text, setText] = useState("");
   const trimmed = text.trim();
+  // A preview, from the same fallback the router uses when it cannot ask the
+  // model. On send the model decides; this only stops the strip lying about
+  // Act messages by calling every non-question a plan.
+  const predicted: Intent | null = trimmed ? guessIntent(trimmed) : null;
 
   return (
     <div className="flex flex-col gap-[0.5rem]">
@@ -137,44 +153,41 @@ export function Composer({
         className="w-full max-w-none py-0"
       />
 
-      {/* The strip under the box: where the work lands and what the run does. */}
-      <div className="flex flex-wrap items-center gap-x-[0.5rem] gap-y-[0.25rem] px-[0.25rem] text-[0.75rem] text-ink-3">
-        <span className="flex min-w-0 items-center gap-[0.3125rem]">
-          <span className="lb-mono shrink-0 text-[0.6875rem]">chat</span>
+      {/* The strip under the box: where the work lands, what this looks like
+          it will become, and whether the run is live or demo. One line's
+          worth of facts, not a second status panel. */}
+      <div className="flex flex-wrap items-center gap-x-[0.625rem] gap-y-[0.375rem] px-[0.25rem] text-[0.75rem] text-ink-3">
+        <span className="flex min-w-0 items-center gap-[0.3125rem]" title={workspaceName}>
           <span className="max-w-[11rem] truncate text-ink-2">{workspaceName}</span>
+          <span aria-hidden className="text-[var(--to-border-strong)]">
+            ·
+          </span>
+          <span className="shrink-0">
+            {recent.length} report{recent.length === 1 ? "" : "s"}
+          </span>
         </span>
 
-        <span aria-hidden className="text-[var(--to-border-strong)]">
-          ·
-        </span>
-
-        <span className="lb-mono shrink-0 text-[0.6875rem]">
-          {recent.length} report{recent.length === 1 ? "" : "s"}
-        </span>
-
-        {busy && stage && (
-          <>
-            <span aria-hidden className="text-[var(--to-border-strong)]">
-              ·
-            </span>
-            <span className="lb-mono flex min-w-0 items-center gap-[0.25rem] text-[0.6875rem] text-ink-2" role="status">
-              <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden />
-              <span className="truncate">{stage}</span>
-            </span>
-          </>
+        {busy && stage ? (
+          <span
+            className="lb-mono flex min-w-0 items-center gap-[0.25rem] text-[0.6875rem] text-ink-2"
+            role="status"
+          >
+            <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden />
+            <span className="max-w-[14rem] truncate">{stage}</span>
+          </span>
+        ) : (
+          <span
+            className={`flex shrink-0 items-center gap-[0.3125rem] rounded-[var(--to-radius-pill)] border px-[0.5rem] py-[0.0625rem] text-[0.6875rem] ${
+              predicted
+                ? "border-[var(--to-border-strong)] text-ink-2"
+                : "border-[var(--to-border)] text-ink-3"
+            }`}
+            title="One box, three destinations: a plan is analysed, a question is answered from this chat, an instruction acts in your connected apps. On send the model makes the final call; this previews the fallback guess."
+          >
+            <Sparkles className="size-3" aria-hidden />
+            {predicted ? DESTINATION_LABEL[predicted] : "Plan · Question · Act"}
+          </span>
         )}
-
-        <span
-          className="flex shrink-0 items-center gap-[0.3125rem] text-[0.6875rem] text-ink-3"
-          title="A plan gets analysed; a question gets answered from the reports in this chat."
-        >
-          <Sparkles className="size-3" aria-hidden />
-          {trimmed.length === 0
-            ? "plan or question"
-            : /\?\s*$/.test(trimmed)
-              ? "a question"
-              : "a plan"}
-        </span>
 
         <span className="ml-auto flex items-center gap-[0.5rem]">
           <label className="flex cursor-pointer items-center gap-[0.3125rem] text-[0.75rem] text-ink-3">

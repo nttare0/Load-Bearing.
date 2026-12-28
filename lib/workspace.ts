@@ -38,7 +38,7 @@ export type Message = {
   /** Set on the turn that produced a report. */
   analysisId?: string;
   /** Set on the turn that only read the workspace and answered in prose. */
-  kind?: "report" | "answer" | "error";
+  kind?: "report" | "answer" | "error" | "act";
   /**
    * Where an answer came from. "workspace": the reports in this workspace.
    * "general": the model's own knowledge, not checked against any source.
@@ -369,7 +369,7 @@ function isMessage(value: unknown): value is Message {
     typeof value.text === "string" &&
     typeof value.at === "string" &&
     (value.analysisId === undefined || typeof value.analysisId === "string") &&
-    (value.kind === undefined || value.kind === "report" || value.kind === "answer" || value.kind === "error") &&
+    (value.kind === undefined || value.kind === "report" || value.kind === "answer" || value.kind === "error" || value.kind === "act") &&
     (value.basis === undefined || value.basis === "workspace" || value.basis === "general") &&
     (value.passes === undefined || isArrayOf(value.passes, isMessagePass)) &&
     (value.lookedAt === undefined || isMessageLookedAt(value.lookedAt)) &&

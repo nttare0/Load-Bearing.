@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Loader2 } from "lucide-react";
 import { Thread } from "@/components/Thread";
 import { ReasoningPanel } from "@/components/ReasoningPanel";
 import type { ReasonStep } from "@/lib/reasoning";
@@ -29,9 +28,9 @@ export function ThreadWorkspace({
   onDeleteReport,
   onRerun,
   busy,
-  stage,
   reasoning,
   composer,
+  activity,
   mirofish,
   demo,
   onExample,
@@ -44,11 +43,12 @@ export function ThreadWorkspace({
   onDeleteReport: (analysisId: string) => void;
   onRerun: (planId: string) => void;
   busy: boolean;
-  /** The pass currently running, already in plain language. */
-  stage?: string | null;
   /** The thinking steps of the run in progress, streamed. */
   reasoning?: ReasonStep[];
   composer: ReactNode;
+  /** Agent activity for the current turn, rendered inline in the timeline
+   *  (above the composer), never as a replacement for the thread. */
+  activity?: ReactNode;
   mirofish?: boolean;
   /** No model configured: what comes back is a worked example, not your plan. */
   demo?: boolean;
@@ -88,15 +88,16 @@ export function ThreadWorkspace({
             New chat · its own workspace
           </p>
           <h1 className="lb-serif text-center text-[2rem] leading-[1.1] tracking-[-0.01em] text-ink sm:text-[2.5rem]">
-            What would you like to test?
+            What would you like to do?
           </h1>
           {/* One sentence. It used to be two paragraphs plus a badge legend plus
               a note on how naming works — all of it explaining the empty state
               instead of leaving room for the thing you came to paste. The
               placeholder in the box already says what to do. */}
-          <p className="mx-auto max-w-[30rem] text-center text-[0.875rem] leading-[1.55] text-ink-3">
-            Paste a plan and get back the assumptions it rests on, ranked by what breaks if they
-            are wrong.
+          <p className="mx-auto max-w-[32rem] text-center text-[0.875rem] leading-[1.55] text-ink-3">
+            Paste a plan to test the assumptions it rests on, ask what this workspace
+            already knows, or tell Load-Bearing to act in your connected apps — one box
+            decides which.
           </p>
         </div>
 
@@ -105,6 +106,8 @@ export function ThreadWorkspace({
         {demo && <DemoNotice className="mx-auto max-w-[42rem]" />}
 
         {firstRun && <div className="mx-auto w-full max-w-[42rem]">{firstRun}</div>}
+
+        {activity}
 
         <div className="mx-auto w-full max-w-[42rem]">{composer}</div>
 
@@ -142,15 +145,14 @@ export function ThreadWorkspace({
         onRerun={onRerun}
         busy={busy}
       />
+      {activity && <div className="mx-auto w-full max-w-[42rem]">{activity}</div>}
       {busy && (
         /* The wait, with its contents: the panel streams what the model is
-           doing and finding, above the composer that is currently disabled. */
-        <div className="flex flex-col gap-[0.375rem]" role="status" aria-live="polite">
+           doing and finding, above the composer that is currently disabled.
+           The stage label lives once, in the composer strip below — not
+           repeated here. */
+        <div role="status" aria-live="polite">
           <ReasoningPanel steps={reasoning ?? []} running />
-          <p className="flex items-center gap-[0.375rem] text-[0.75rem] text-ink-3">
-            <Loader2 className="size-3 animate-spin" aria-hidden />
-            {stage ?? "starting"}
-          </p>
         </div>
       )}
       {/* Pinned to the bottom of the column. It used to sit after the whole

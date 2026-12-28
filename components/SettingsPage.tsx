@@ -569,7 +569,7 @@ export function SettingsPage({
                             note={
                               composio?.configured
                                 ? "Choosing + on an app sends “Connect it” to the composer, where the harness proposes the real connection step for your approval. The checked cards are this deployment's own facts, read from the server."
-                                : "App connections need a Composio key: paste your ck_… key in the Act panel (type any instruction in the composer to reach it), or ask the operator to set one on this deployment. The checked cards are this deployment's own facts, read from the server."
+                                : "App connections need a Composio key: paste your ck_… key in the Act activity card (type any instruction in the composer to reach it), or ask the operator to set one on this deployment. The checked cards are this deployment's own facts, read from the server."
                             }
                           />
             </section>
