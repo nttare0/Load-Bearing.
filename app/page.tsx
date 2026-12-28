@@ -19,6 +19,7 @@ import { MobileBar } from "@/components/MobileBar";
 import { WorkspaceRail } from "@/components/rail/WorkspaceRail";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_EFFORT, type Effort } from "@/lib/effort";
+import { guessIntent } from "@/lib/intent";
 import {
   EMPTY_SETTINGS,
   llmHeaders,
@@ -559,7 +560,22 @@ export default function Home() {
     async (text: string, keep: boolean, effort?: string, files?: MessageFile[]) => {
       if (!current) return;
 
-      let intent: "plan" | "question" | "act" = "plan";
+      // An unnamed chat takes its name from the first substantial thing said
+      // in it — a question or an instruction names it just as a plan does.
+      // One-word messages ("hy") name nothing: `nameFromPlan` hands back
+      // NEW_CHAT_TITLE for them, and the chat keeps its name until something
+      // with words in it arrives.
+      if (current.name === NEW_CHAT_TITLE) {
+        const candidate = nameFromPlan(text);
+        if (candidate !== NEW_CHAT_TITLE) {
+          update(current.id, (w) => ({ ...w, name: w.name === NEW_CHAT_TITLE ? candidate : w.name }));
+        }
+      }
+
+      // The default when the classifier cannot be reached is the same guess
+      // the composer predicted with — never a hard-coded "plan", which is how
+      // a greeting used to become an error turn.
+      let intent: "plan" | "question" | "act" = guessIntent(text);
       let guessed = true;
       try {
         const response = await fetch("/api/intent", {

@@ -1,6 +1,6 @@
 import { hasApiKey, prose } from "@/lib/ai";
 import { credentialFrom, withVisitor } from "@/lib/visitor";
-import { guessIntent, intentSample, readIntent, INTENT_PROMPT } from "@/lib/intent";
+import { guessIntent, intentSample, readIntent, INTENT_PROMPT, shortcutIntent } from "@/lib/intent";
 
 export const runtime = "nodejs";
 export const maxDuration = 20;
@@ -29,6 +29,11 @@ export async function POST(request: Request) {
     return Response.json({ error: "Nothing to classify." }, { status: 400 });
   }
 
+  // The deterministic layer first: act commands and anything too short to
+  // be a plan are decided here, without spending a model call on "hy".
+  const shortcut = shortcutIntent(text);
+  if (shortcut) return Response.json({ intent: shortcut });
+
   const fallback = guessIntent(text);
 
   const { credential, error } = credentialFrom(request);
@@ -44,7 +49,11 @@ export async function POST(request: Request) {
       prose({
         system: INTENT_PROMPT,
         turns: [{ role: "user", content: intentSample(text) }],
-        maxTokens: 16,
+        // 256, not 16: a reasoning model can spend a 16-token budget entirely
+        // on thinking and return nothing, which silently demoted every send
+        // to the regex guess. The answer is one word; the budget is for the
+        // thinking that precedes it.
+        maxTokens: 256,
         // Labelling, not reasoning: no thinking level, and no need for one.
       })
     );

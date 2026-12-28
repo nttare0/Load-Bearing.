@@ -95,3 +95,10 @@ test("New chat makes a new one once the blank one has something in it", () => {
   assert.equal(target.workspace.id, made.id);
   assert.equal(target.workspace.id === used.id, false);
 });
+
+test("a first conversational message can name the chat; a one-word greeting cannot", () => {
+  // send() names an unnamed chat from whatever is said first, not only from
+  // plans: "building an agent harness" is a title, "hy" is not.
+  assert.equal(nameFromPlan("building an agent harness"), "building an agent harness");
+  assert.equal(nameFromPlan("hy"), NEW_CHAT_TITLE);
+});

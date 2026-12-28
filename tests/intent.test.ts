@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { guessIntent, intentSample, readIntent, INTENT_LABEL, INTENT_PROMPT } from "../lib/intent";
+import { guessIntent, intentSample, readIntent, shortcutIntent, INTENT_LABEL, INTENT_PROMPT } from "../lib/intent";
 
 /**
  * The classifier is a model, so these test the parts that are ours: how the
@@ -13,7 +13,45 @@ test("a plan and a question are read the way a person expects", () => {
   assert.equal(guessIntent("We will open three cafés in Kigali by June."), "plan");
   assert.equal(guessIntent("What did the last run get wrong?"), "question");
   assert.equal(guessIntent("Should we hire a third rider?"), "question");
-  assert.equal(guessIntent("We will charge 45,000 RWF a month."), "plan");
+  assert.equal(guessIntent("We will charge 45,000 RWF a month for every rider on the platform."), "plan");
+});
+
+test("the prompt tells the classifier that conversation is a question", () => {
+  assert.match(INTENT_PROMPT, /small talk/i);
+  assert.match(INTENT_PROMPT, /building an agent harness/);
+  assert.match(INTENT_PROMPT, /naming a topic is not a plan/i);
+});
+
+test("simple conversation is answered, not appraised or rejected", () => {
+  // The reported bug: "hy" and a bare topic phrase became error turns,
+  // because anything that was not shaped like a question fell through to
+  // "plan", and the plan route refuses under 40 characters.
+  assert.equal(guessIntent("hy"), "question");
+  assert.equal(guessIntent("Hi there"), "question");
+  assert.equal(guessIntent("building an agent harness"), "question");
+  assert.equal(guessIntent("Hello, how are you doing today?"), "question");
+  assert.equal(guessIntent("Good morning everyone, hope you are all well today"), "question");
+  assert.equal(guessIntent("thanks!"), "question");
+});
+
+test("a short assertion is a question too, because the plan route would refuse it", () => {
+  // 34 characters: a real sentence, but `/api/analyze` will not appraise
+  // under PLAN_MIN_LENGTH, so "plan" here only earns an error turn. An
+  // answer about the assertion beats a rejection of it.
+  assert.equal(guessIntent("We will charge 45,000 RWF a month."), "question");
+  assert.equal(shortcutIntent("We will charge 45,000 RWF a month."), "question");
+});
+
+test("the shortcut layer decides acts and short messages without a model", () => {
+  assert.equal(shortcutIntent("hy"), "question");
+  assert.equal(shortcutIntent("Send the standup summary to #general"), "act");
+  assert.equal(shortcutIntent("please send the standup summary to #general"), "act");
+  assert.equal(shortcutIntent("Can you check my inbox for anything from the landlord"), "act");
+  assert.equal(shortcutIntent("Connect Slack to my apps"), "act");
+  // Long enough to be a plan: no shortcut, the classifier decides.
+  assert.equal(shortcutIntent("We will charge 45,000 RWF a month for every rider on the platform."), null);
+  assert.equal(shortcutIntent(""), null);
+  assert.equal(guessIntent("please send the standup summary to #general"), "act");
 });
 
 test("a long message is a plan even with a question mark", () => {
