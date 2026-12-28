@@ -19,7 +19,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { ConnectorCards, useConnectors, type ComposioApp } from "@/components/Connectors";
+import { ConnectorCards, useConnectors } from "@/components/Connectors";
 import { DeleteButton } from "@/components/rare/delete-button";
 import { eraseLocal, formatBytes, localUsage } from "@/lib/erase";
 import { EFFORTS, THINKING, type Effort } from "@/lib/effort";
@@ -80,8 +80,6 @@ export function SettingsPage({
   mode,
   model,
   storage,
-  composio,
-  onConnectApp,
   thinking,
   onThinking,
   onErased,
@@ -91,9 +89,6 @@ export function SettingsPage({
   mode: "demo" | "live" | null;
   model: string | null;
   storage: string | null;
-  composio?: { configured: boolean; host: string } | null;
-  /** "+" on a Composio app card. The screen hands the goal to the composer. */
-  onConnectApp?: (app: ComposioApp) => void;
   thinking: Effort;
   onThinking: (effort: Effort) => void;
   /** Called after everything local is gone, so the workspace can reset. */
@@ -138,7 +133,7 @@ export function SettingsPage({
       : inferProvider(draft.key);
   const showFamilyFields = familyChoice === "openai" || familyChoice === "openai-compatible";
 
-  const connectors = useConnectors({ mode, model, storage, composio });
+  const connectors = useConnectors({ mode, model, storage });
 
   const save = () => {
     onChange({ ...draft, key: draft.key.trim() });
@@ -671,7 +666,7 @@ export function SettingsPage({
             <section hidden={section !== "connectors"} aria-label="Connectors">
               <PanelHeading
                 title="Connectors"
-                sub="Connect services so Load-Bearing can use them when you ask it to act."
+                sub="What this deployment is running on, as the server reports it."
                 aside={
                   <span className="shrink-0 pt-[0.375rem] text-[0.6875rem] text-ink-3">
                     {connectors.filter((c) => c.on).length} of {connectors.length} on
@@ -680,12 +675,7 @@ export function SettingsPage({
               />
               <ConnectorCards
                             connectors={connectors}
-                            onConnectApp={onConnectApp}
-                            note={
-                              composio?.configured
-                                ? "Choosing + on an app sends “Connect it” to the composer, where the harness proposes the real connection step for your approval. The checked cards are this deployment's own facts, read from the server."
-                                : "App connections need a Composio key: paste your ck_… key in the Act activity card (type any instruction in the composer to reach it), or ask the operator to set one on this deployment. The checked cards are this deployment's own facts, read from the server."
-                            }
+                            note="These cards are this deployment's own facts, read from the server. There is nothing to toggle here — the repo, the host, the model key and the store are the operator's settings, some of them changeable in Your model above."
                           />
             </section>
 

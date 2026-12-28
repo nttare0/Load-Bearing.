@@ -2,7 +2,6 @@ import { describeProvider, prose } from "@/lib/ai";
 import { GEMINI_MODELS } from "@/lib/gemini";
 import { credentialFrom, withVisitor } from "@/lib/visitor";
 import { credentialNote } from "@/lib/byok";
-import { describeComposio } from "@/lib/composio";
 import { storageMode } from "@/lib/store";
 
 export const runtime = "nodejs";
@@ -28,10 +27,8 @@ export async function GET(request: Request) {
     const provider = describeProvider();
     return Response.json({
       ...provider,
-      // The connectors card reads these two facts off this response. Composio
-      // is capability only (a key is set); /api/health?check=composio is the
-      // live proof. Storage is what the server reached, as health reports it.
-      composio: describeComposio(),
+      // The connectors cards read these facts off this response. Storage is
+      // what the server reached, as health reports it.
       storage: await storageMode(),
       source: credential ? "your key" : provider.ai === "configured" ? "this deployment" : "none",
       ...(error ? { note: error } : {}),

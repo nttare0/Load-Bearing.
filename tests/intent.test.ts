@@ -42,16 +42,23 @@ test("a short assertion is a question too, because the plan route would refuse i
   assert.equal(shortcutIntent("We will charge 45,000 RWF a month."), "question");
 });
 
-test("the shortcut layer decides acts and short messages without a model", () => {
+test("the shortcut layer decides short messages without a model", () => {
   assert.equal(shortcutIntent("hy"), "question");
-  assert.equal(shortcutIntent("Send the standup summary to #general"), "act");
-  assert.equal(shortcutIntent("please send the standup summary to #general"), "act");
-  assert.equal(shortcutIntent("Can you check my inbox for anything from the landlord"), "act");
-  assert.equal(shortcutIntent("Connect Slack to my apps"), "act");
+  // Instructions to act elsewhere are chat now: answered in words, never
+  // executed. Short ones land here; long ones are the classifier's call.
+  assert.equal(shortcutIntent("Send the standup summary to #general"), "question");
+  assert.equal(shortcutIntent("please send the standup summary to #general"), "question");
+  // Even past the length floor, an imperative instruction to act elsewhere is chat.
+  assert.equal(shortcutIntent("Please send the quarterly results to the whole team today."), "question");
+  assert.notEqual(shortcutIntent("We will publish the quarterly results to the blog later today."), "question");
+  assert.equal(shortcutIntent("check again"), "question");
+  assert.equal(shortcutIntent("please check again"), "question");
   // Long enough to be a plan: no shortcut, the classifier decides.
   assert.equal(shortcutIntent("We will charge 45,000 RWF a month for every rider on the platform."), null);
   assert.equal(shortcutIntent(""), null);
-  assert.equal(guessIntent("please send the standup summary to #general"), "act");
+  assert.equal(guessIntent("please send the standup summary to #general"), "question");
+  assert.equal(guessIntent("check again"), "question");
+  assert.equal(guessIntent("connect Slack"), "question");
 });
 
 test("a long message is a plan even with a question mark", () => {
@@ -84,18 +91,20 @@ test("the prompt pins the format to one word", () => {
   assert.match(INTENT_PROMPT, /exactly one word/i);
   assert.match(INTENT_PROMPT, /plan/);
   assert.match(INTENT_PROMPT, /question/);
-  assert.match(INTENT_PROMPT, /act/);
+  // And it says plainly that doing-things-elsewhere is answered, not done.
+  assert.match(INTENT_PROMPT, /cannot act in other apps/);
 });
 
-test("an instruction to act in another app is the third destination", () => {
-  assert.equal(guessIntent("Send the standup summary to #general"), "act");
-  assert.equal(guessIntent("Create a ticket for the rider shortage"), "act");
-  assert.equal(guessIntent("Check my inbox for anything from the landlord"), "act");
+test("an instruction aimed at another app is answered as chat, not executed", () => {
+  assert.equal(guessIntent("Send the standup summary to #general"), "question");
+  assert.equal(guessIntent("Create a ticket for the rider shortage"), "question");
+  assert.equal(guessIntent("Check my inbox for anything from the landlord"), "question");
   // Descriptions of intent stay plans, questions stay questions.
   assert.equal(guessIntent("We will send riders to the new neighbourhood in June."), "plan");
   assert.equal(guessIntent("What should we send to investors?"), "question");
-  assert.equal(readIntent("act", "plan"), "act");
-  assert.equal(readIntent("Act.", "question"), "act");
+  // A stray "act" label from a stale classifier is unreadable now: fallback.
+  assert.equal(readIntent("act", "plan"), "plan");
+  assert.equal(readIntent("Act.", "question"), "question");
 });
 
 test("both outcomes have a label, and neither says 'mode'", () => {
