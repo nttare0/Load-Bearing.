@@ -301,6 +301,129 @@ function useSchemaFor(schema: z.ZodType | undefined, failed: boolean): boolean {
   return Boolean(schema) && !failed;
 }
 
+
+/**
+ * True when the key in play talks to OpenAI itself, as opposed to an
+ * OpenAI-compatible endpoint. Only OpenAI's own host offers the Responses
+ * API's `web_search` tool; a compatible endpoint is offered the plain chat
+ * protocol and nothing more, and must not be sent Responses-shaped requests.
+ */
+export function isNativeOpenAI(): boolean {
+  const cred = openaiCred();
+  if (!cred) return false;
+  try {
+    return new URL(cred.baseUrl).hostname === "api.openai.com";
+  } catch {
+    return false;
+  }
+}
+
+export type OpenAiSearchResult = {
+  text: string;
+  model: string;
+  /** Pages the search actually returned, from the reply's own citations. */
+  sources: { url: string; title: string }[];
+  substitution?: { asked: string; answered: string; reason: string };
+};
+
+/**
+ * One call with OpenAI's hosted web search switched on (Responses API).
+ *
+ * The chat-completions protocol this file otherwise speaks has no search
+ * tool; search lives on `/responses` as `tools: [{type: "web_search"}]`.
+ * The reply carries its sources as url_citation annotations on the output
+ * text — those annotations, not anything the model types into its prose,
+ * are the list a citation may be checked against.
+ *
+ * Native OpenAI only (see `isNativeOpenAI`): compatible endpoints are never
+ * sent this shape.
+ */
+export async function searchGenerate(opts: OpenAiCall & { user: string }): Promise<OpenAiSearchResult> {
+  const cred = openaiCred();
+  if (!cred) throw new Error("No OpenAI-compatible API key is configured.");
+  if (!isNativeOpenAI()) throw new Error("Hosted web search is only available through OpenAI itself.");
+
+  const candidates = modelCandidates();
+  const asked = candidates[0];
+  let substitution: OpenAiSearchResult["substitution"];
+
+  for (let i = 0; i < candidates.length; i++) {
+    const model = candidates[i];
+    try {
+      const response = await fetch(`${cred.baseUrl}/responses`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${cred.key}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model,
+          ...(opts.system ? { instructions: opts.system } : {}),
+          input: opts.user,
+          tools: [{ type: "web_search" }],
+          ...(opts.maxTokens ? { max_output_tokens: opts.maxTokens } : {}),
+        }),
+        signal: AbortSignal.timeout(180_000),
+      });
+
+      if (!response.ok) {
+        const raw = await response.text().catch(() => "");
+        let message = raw.slice(0, 300);
+        let code: string | null = null;
+        try {
+          const parsed = JSON.parse(raw) as { error?: { message?: string; code?: string | null } };
+          if (parsed.error?.message) message = parsed.error.message;
+          code = parsed.error?.code ?? null;
+        } catch {
+          // Not JSON — the raw text is the message.
+        }
+        throw new OpenAiError(`The model endpoint answered ${response.status}: ${message}`, response.status, code);
+      }
+
+      const data = (await response.json()) as {
+        output?: {
+          type?: string;
+          content?: {
+            type?: string;
+            text?: string;
+            annotations?: { type?: string; url?: string; title?: string }[];
+          }[];
+        }[];
+      };
+
+      const texts: string[] = [];
+      const sources: { url: string; title: string }[] = [];
+      const seen = new Set<string>();
+      for (const item of data.output ?? []) {
+        if (item.type !== "message") continue;
+        for (const part of item.content ?? []) {
+          if (part.type !== "output_text") continue;
+          if (part.text) texts.push(part.text);
+          for (const annotation of part.annotations ?? []) {
+            if (annotation.type !== "url_citation" || !annotation.url || seen.has(annotation.url)) continue;
+            seen.add(annotation.url);
+            sources.push({ url: annotation.url, title: annotation.title?.trim() || annotation.url });
+          }
+        }
+      }
+
+      return {
+        text: texts.join("").trim(),
+        model,
+        sources,
+        ...(substitution ? { substitution } : {}),
+      };
+    } catch (error) {
+      if (isModelMissing(error) && i < candidates.length - 1) {
+        substitution = { asked, answered: candidates[i + 1], reason: "the asked-for model was not available on this key" };
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw new Error("No model answered on this key.");
+}
+
 /** One prose call through the OpenAI-compatible endpoint. */
 export async function generate(opts: OpenAiCall): Promise<OpenAiResult> {
   return ask(opts);

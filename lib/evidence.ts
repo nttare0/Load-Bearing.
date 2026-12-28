@@ -2,7 +2,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { EvidenceItemSchema, type EvidenceItem } from "./schema";
-import { client, MODEL, provider, providerName } from "./ai";
+import { client, MODEL, provider, providerName, structuredPass } from "./ai";
+import { groundedGenerate } from "./gemini";
+import { isNativeOpenAI, searchGenerate } from "./openai";
 
 /**
  * Web evidence. This pass is deliberately separate from the scoring passes:
@@ -56,11 +58,39 @@ Rules:
 - "supports" = backs the claim. "contradicts" = the page says otherwise. "inconclusive" = related but does not settle it.
 - Include every claim ref you were given that has at least one source. Do not add claims that were not in the list.`;
 
-  // Only the Anthropic web_search tool is wired up here. Every other
-  // provider reports nothing rather than pretending: every claim stays
-  // unverified, and the note says which provider caused that. Better an
-  // honest gap than a fabricated citation.
-  if (provider() !== "anthropic") {
+  // Each provider searches through its own tool, where it has one:
+  // Anthropic's web_search, Gemini's Google Search grounding, OpenAI's
+  // hosted web search. A model's training cutoff ends where its search
+  // begins — claims about this month are checkable again. OpenAI-compatible
+  // endpoints offer no search tool to wire up, so they report nothing
+  // rather than pretending: every claim stays unverified, and the note says
+  // which provider caused that. Better an honest gap than a fabricated
+  // citation.
+  const active = provider();
+  const researchSystem =
+    "You verify claims with real web sources. You never fabricate a URL, a statistic, or a study. Reporting that a claim could not be verified is a successful outcome.";
+
+  if (active === "gemini") {
+    return groundedEvidence(claims, list, {
+      label: "Google Search grounding",
+      run: async () => {
+        const grounded = await groundedGenerate({ system: researchSystem, user: prompt, maxTokens: 3000, temperature: 0.2 });
+        return { text: grounded.text, sources: grounded.sources };
+      },
+    });
+  }
+
+  if (active === "openai" && isNativeOpenAI()) {
+    return groundedEvidence(claims, list, {
+      label: "OpenAI web search",
+      run: async () => {
+        const searched = await searchGenerate({ system: researchSystem, user: prompt, maxTokens: 3000 });
+        return { text: searched.text, sources: searched.sources };
+      },
+    });
+  }
+
+  if (active !== "anthropic") {
     return {
       evidence: [],
       notes: [
@@ -75,8 +105,7 @@ Rules:
     const response = await anthropic.messages.create({
       model: MODEL(),
       max_tokens: 3000,
-      system:
-        "You verify claims with real web sources. You never fabricate a URL, a statistic, or a study. Reporting that a claim could not be verified is a successful outcome.",
+      system: researchSystem,
       tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 8 }],
       messages: [{ role: "user", content: prompt }],
     });
@@ -134,6 +163,79 @@ Rules:
       : `Web check failed (${message.slice(0, 120)}). Claims stay unverified.`;
     return { evidence: [], notes: [friendly] };
   }
+}
+
+
+type SearchPass = { text: string; sources: { url: string; title: string }[] };
+
+/**
+ * Evidence from a provider-native search: search first, then let the
+ * ordinary structured pass force the research notes into the schema — the
+ * same two-step shape as the Anthropic path below.
+ *
+ * The citations are then checked against the pages the search actually
+ * returned (`sources`), not against URLs mentioned in prose. A source the
+ * model names that was never retrieved is dropped, however well-formed.
+ */
+async function groundedEvidence(
+  claims: { ref: string; claim: string }[],
+  list: string,
+  search: { label: string; run: () => Promise<SearchPass> }
+): Promise<EvidenceRun> {
+  let searched: SearchPass;
+  try {
+    searched = await search.run();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const friendly = /web_search|search|tool|permission|not available|unsupported|grounding/i.test(message)
+      ? "Web search is not available on this API key, so no claims were checked online. Every verifiable claim stays unverified until you check it."
+      : `Web check failed (${message.slice(0, 120)}). Claims stay unverified.`;
+    return { evidence: [], notes: [friendly] };
+  }
+
+  if (!searched.sources.length) {
+    return {
+      evidence: [],
+      notes: [
+        `Web check ran (${search.label}); the search returned no pages to cite, so every claim stays unverified until you check it.`,
+      ],
+    };
+  }
+
+  let results: EvidenceItem[];
+  try {
+    const parsed = await structuredPass({
+      system: "You convert research notes into strict JSON. You never add a source that is not in the notes.",
+      user: `Convert these research notes into the required JSON. Drop any source whose URL is not literally present in the notes.\n\nClaims:\n${list}\n\nNotes:\n${searched.text}`,
+      schema: EvidenceBatchSchema,
+      maxTokens: 2000,
+    });
+    results = parsed.data.results;
+  } catch {
+    return { evidence: [], notes: ["Web check ran but returned no usable citations."] };
+  }
+
+  const allowed = new Map(searched.sources.map((source) => [stripPunctuation(source.url), source.title]));
+  const refs = new Set(claims.map((c) => c.ref));
+  const seen = new Set<string>();
+  const evidence: EvidenceItem[] = [];
+  for (const item of results) {
+    const url = stripPunctuation(item.url);
+    const allowedTitle = allowed.get(url);
+    const key = `${item.ref}:${url}`;
+    if (!allowedTitle || seen.has(key) || !refs.has(item.ref)) continue;
+    seen.add(key);
+    evidence.push({ ...item, url, title: item.title.trim().length >= 2 ? item.title : allowedTitle });
+  }
+
+  const notes: string[] = [];
+  if (evidence.length === 0) {
+    notes.push(`Web check ran (${search.label}); no claim could be tied to a source, so all stay unverified.`);
+  }
+  if (evidence.some((e) => e.supports === "contradicts")) {
+    notes.push("At least one source contradicts a claim — read those before building.");
+  }
+  return { evidence, notes };
 }
 
 function stripPunctuation(url: string): string {

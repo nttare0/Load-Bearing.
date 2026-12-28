@@ -487,6 +487,7 @@ export default function Home() {
           error?: string;
           mode?: string;
           basis?: "workspace" | "general";
+          searched?: boolean;
         };
         const tested = reports.reduce((n, a) => n + a.claims.filter((c) => c.outcome).length, 0);
         const claims = reports.reduce((n, a) => n + a.claims.length, 0);
@@ -496,6 +497,7 @@ export default function Home() {
           role: "assistant",
           kind: data.answer ? "answer" : "error",
           basis: data.answer ? (data.basis ?? "general") : undefined,
+          searched: data.answer && data.basis !== "workspace" ? data.searched === true : undefined,
           text: data.answer ?? data.error ?? "Research failed.",
           at: new Date().toISOString(),
           lookedAt: reports.length ? { analyses: reports.length, claims, tested } : undefined,

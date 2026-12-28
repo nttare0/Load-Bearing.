@@ -49,6 +49,7 @@ Rules, in order:
 - Never invent a claim, a claim ref, a number, a report or a test result about this workspace. If a question about the workspace cannot be answered from it, say what is missing.
 - For "BASIS: general", say plainly when a fact is uncertain or may be out of date. Do not present general knowledge as checked or verified: you did not search anything, and the interface labels the answer as unchecked.
 - Never describe something as "verified" or "sourced". If the user wants evidence about a plan's claims, tell them to run a claim's test, which is where evidence comes from.
+- When you used web search for an answer, name the source (site or page title) next to the fact it backs, so the person can open it.
 - Answer the question fully and clearly. Be concise when the question is simple; go into detail when it needs it. Use short headings, lists, or code blocks where they help. Do not pad, and do not restate the question.
 - For code, give working code in a fenced block with the language named, and say briefly what it does and any assumption it makes.
 - When you refer to a claim, name its ref (e.g. C3) so the user can find it.
@@ -138,9 +139,14 @@ ${context.notes?.length ? `\nPipeline notes:\n${context.notes.map((n) => `- ${n}
   }));
 
   try {
-    const { text: raw } = await withVisitor(credential, () => prose({
+    // Search where the provider can: a model whose training ended last year
+      // should not have to answer this month's questions from memory alone.
+      // The reply says whether anything was searched, and the UI labels the
+      // difference — searched is fresher, not verified.
+    const { text: raw, searched } = await withVisitor(credential, () => prose({
       system: SYSTEM,
       maxTokens: 2048,
+      search: true,
       thinkingLevel: thinkingFor(body.effort),
       turns: [
         { role: "user", content: `Here is the workspace.\n\n${workspace}` },
@@ -151,7 +157,7 @@ ${context.notes?.length ? `\nPipeline notes:\n${context.notes.map((n) => `- ${n}
     }));
 
     const { text, basis } = splitBasis(raw);
-    return Response.json({ answer: text || "The model returned nothing. Ask again.", mode: "live", basis });
+    return Response.json({ answer: text || "The model returned nothing. Ask again.", mode: "live", basis, searched: searched === true });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (/rate|429|529|overloaded/i.test(message)) {

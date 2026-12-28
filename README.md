@@ -362,10 +362,17 @@ project a key belongs to. `/api/health` reports it (`provider`, `model`,
 `project`) so a key that belongs to the wrong project is a one-request diagnosis
 instead of a mystery.
 
-**One honest gap:** only Claude is given a web-search tool here, so on any
-other provider the evidence pass returns nothing and says so — every claim
-stays `unverified` rather than receiving a citation nobody opened. Run on
-Claude if you want the web check.
+**Web search, per provider:** the evidence pass searches through each
+provider's own tool — Anthropic `web_search`, Gemini's Google Search
+grounding, OpenAI's hosted `web_search` (Responses API) — so a model's
+training cutoff no longer bounds what a report can check. Only URLs the
+search actually returned may be cited; anything else is dropped. Chat
+answers search the same way where the provider can, and the reply says so
+when it did: searched is fresher than training, never the same as checked
+evidence. OpenAI-compatible endpoints (OpenRouter, DeepSeek, …) offer no
+search tool to wire up, so there the evidence pass still returns nothing
+and says so — every claim stays `unverified` rather than receiving a
+citation nobody opened.
 
 ## One workspace, one thread
 

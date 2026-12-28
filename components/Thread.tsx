@@ -91,7 +91,9 @@ export function Thread({
                 </p>
                 <p className="max-w-[46rem] text-[0.75rem] leading-[1.55] text-ink-3">
                   {message.basis === "general"
-                    ? "General knowledge, not checked against a source. Claims about this workspace come from its reports — run a claim's test for evidence."
+                    ? message.searched
+                      ? "Answered with web search just now — the model's knowledge plus what it found. Fresher than training, but still not checked evidence: run a claim's test to verify a claim."
+                      : "General knowledge, not checked against a source. Claims about this workspace come from its reports — run a claim's test for evidence."
                     : "Answered from this workspace only. No sources were opened — run a claim's test for evidence."}
                 </p>
               </div>
