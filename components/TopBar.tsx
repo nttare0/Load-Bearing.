@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelRight, PanelsTopLeft } from "lucide-react";
+import { PanelRightClose, PanelRightOpen, PanelsTopLeft } from "lucide-react";
 import { ThreadTitle } from "@/components/ThreadTitle";
 import { Button } from "@/components/ui/button";
 
@@ -61,17 +61,17 @@ export function TopBar({
         >
           <PanelsTopLeft className="size-4" />
         </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="hidden size-7 text-ink-3 hover:text-foreground xl:inline-flex"
+        <button
+          type="button"
           onClick={onTogglePanel}
           aria-label={panelOpen ? "Hide the side panel" : "Show the side panel"}
           aria-expanded={panelOpen}
           title={panelOpen ? "Hide side panel" : "Show side panel"}
+          className={`hidden items-center gap-1.5 xl:inline-flex $rounded-full border border-[var(--to-line)] px-2.5 py-1 text-xs font-medium shadow-sm transition-colors ${panelOpen ? "bg-[var(--to-accent-soft)] text-[var(--to-ink)]" : "bg-[var(--to-surface)] text-[var(--to-ink-2)] hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"}`}
         >
-          <PanelRight className="size-4" />
-        </Button>
+          {panelOpen ? <PanelRightClose size={14} aria-hidden /> : <PanelRightOpen size={14} aria-hidden />}
+          Panel
+        </button>
       </div>
     </div>
   );

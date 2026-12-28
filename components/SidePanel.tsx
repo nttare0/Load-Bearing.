@@ -195,9 +195,10 @@ export function SidePanel({
               onClick={onHide}
               aria-label="Hide the side panel"
               title="Hide panel"
-              className="-mr-1 rounded-[var(--to-radius-sm)] p-1 text-[var(--to-ink-3)] transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--to-line)] bg-[var(--to-surface)] px-2 py-[3px] text-xs font-medium text-[var(--to-ink-2)] shadow-sm transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
             >
-              <PanelRightClose size={14} aria-hidden />
+              <PanelRightClose size={13} aria-hidden />
+              Hide
             </button>
           </div>
         )}

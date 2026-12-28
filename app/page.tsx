@@ -27,7 +27,7 @@ import {
   type LlmSettings,
 } from "@/lib/byok";
 import { BeamToggle } from "@/components/BeamToggle";
-import { PanelRight } from "lucide-react";
+import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import type { Analysis } from "@/lib/schema";
 import {
@@ -935,9 +935,10 @@ export default function Home() {
                 aria-label={panelOpen ? "Hide the side panel" : "Show the side panel"}
                 aria-expanded={panelOpen}
                 title={panelOpen ? "Hide side panel" : "Show side panel"}
-                className="hidden rounded-md p-1.5 text-[var(--to-ink-3)] transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)] xl:block"
+                className={`hidden items-center gap-1.5 xl:inline-flex $rounded-full border border-[var(--to-line)] px-2.5 py-1 text-xs font-medium shadow-sm transition-colors ${panelOpen ? "bg-[var(--to-accent-soft)] text-[var(--to-ink)]" : "bg-[var(--to-surface)] text-[var(--to-ink-2)] hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"}`}
               >
-                <PanelRight size={16} aria-hidden />
+                {panelOpen ? <PanelRightClose size={14} aria-hidden /> : <PanelRightOpen size={14} aria-hidden />}
+                Panel
               </button>
               <BeamToggle />
             </span>
