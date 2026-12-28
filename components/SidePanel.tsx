@@ -4,38 +4,49 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ChevronRight,
+  ClipboardList,
   ExternalLink,
   FileDiff,
+  FileText,
   GitMerge,
   GitPullRequest,
   GitPullRequestClosed,
+  KeyRound,
+  LayoutGrid,
+  MessageSquare,
   Plus,
   RefreshCw,
 } from "lucide-react";
 import { markFor } from "@/components/icons/marks";
 import {
-  fetchPulls,
   GITHUB_REPO_URL,
+  relativeTime,
   VERCEL_PROJECT_URL,
   type PullRequestRow,
 } from "@/lib/github";
 
 /**
- * The right-hand panel: what this repo is doing, and what this deployment is
- * running on.
+ * The right-hand panel: what this repo is doing, what this workspace holds,
+ * and what this deployment is running on.
  *
- * Two tabs, mirroring the shape readers know from an agent session. **Diff**
- * lists this repository's pull requests, read live from the GitHub API —
- * merged in purple, open in green, the way GitHub itself draws them.
- * **Checks** reads `/api/health`: the model, the store, and the skills this
- * deployment actually has, with a refresh that really re-asks.
+ * Every block here answers a live question, or it would not be on the
+ * panel:
  *
- * Below the tabs, the Connectors card: the two services this deployment
- * stands on, linking out to the repo and the Vercel project, with the "+"
- * going to Settings — the one place connector facts are managed.
+ * - **Diff** lists this repository's pull requests via `/api/pulls` — the
+ *   server-side hop, because the browser-direct fetch proved fragile in
+ *   the wild. Counts in the header, a refresh that re-asks, relative
+ *   times on the rows, and an honest error when GitHub is unreachable.
+ * - **Checks** reads `/api/health` (model, storage, skills) and links to
+ *   the Settings sections that change those answers.
+ * - **This workspace** counts what the open chat actually holds.
+ * - **Connectors** names GitHub and Vercel with a live dot each — GitHub
+ *   is simply "did the pull list load", Vercel "did the health check" —
+ *   and links out to the repo and the project.
  *
- * Wide screens only. Under `xl` there is no room beside a 46rem thread, and
- * a panel that squeezed the conversation would be worse than none.
+ * Wide screens only. Under `xl` there is no room beside a 46rem thread,
+ * and a panel that squeezed the conversation would be worse than none.
+ * The top padding clears the workspace's fixed header, which overlays
+ * this column on a new chat.
  */
 
 type Tab = "diff" | "checks";
@@ -44,6 +55,11 @@ type Loading<T> =
   | { status: "loading" }
   | { status: "ok"; value: T }
   | { status: "error" };
+
+interface PullsAnswer {
+  pulls: PullRequestRow[];
+  counts: Record<PullRequestRow["state"], number>;
+}
 
 interface Health {
   ai?: "configured" | "demo";
@@ -63,21 +79,19 @@ function PullIcon({ state }: { state: PullRequestRow["state"] }) {
   return <GitPullRequestClosed size={14} className="shrink-0 text-[var(--to-ink-3)]" aria-hidden />;
 }
 
-function CheckRow({
-  label,
-  value,
-  on,
-}: {
-  label: string;
-  value: string;
-  on: boolean;
-}) {
+function Dot({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`size-1.5 shrink-0 rounded-full ${on ? "bg-[var(--to-success)]" : "bg-[var(--to-ink-3)]"}`}
+    />
+  );
+}
+
+function CheckRow({ label, value, on }: { label: string; value: string; on: boolean }) {
   return (
     <div className="flex items-center gap-2 px-3 py-[0.45rem] text-[0.8125rem]">
-      <span
-        aria-hidden
-        className={`size-1.5 shrink-0 rounded-full ${on ? "bg-[var(--to-success)]" : "bg-[var(--to-ink-3)]"}`}
-      />
+      <Dot on={on} />
       <span className="text-[var(--to-ink-2)]">{label}</span>
       <span className="ml-auto truncate font-medium text-[var(--to-ink)]" title={value}>
         {value}
@@ -86,16 +100,48 @@ function CheckRow({
   );
 }
 
-export function SidePanel() {
+function StatRow({
+  icon,
+  label,
+  value,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: number;
+}) {
+  return (
+    <div className="flex items-center gap-2.5 px-3 py-[0.45rem] text-[0.8125rem]">
+      <span className="shrink-0 text-[var(--to-ink-3)]" aria-hidden>
+        {icon}
+      </span>
+      <span className="text-[var(--to-ink-2)]">{label}</span>
+      <span className="ml-auto font-medium text-[var(--to-ink)] tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+export function SidePanel({
+  reports,
+  plans,
+  messages,
+}: {
+  /** Reports held by the open chat. */
+  reports: number;
+  /** Plans tracked in this browser, across chats. */
+  plans: number;
+  /** Messages in the open chat. */
+  messages: number;
+}) {
   const [tab, setTab] = useState<Tab>("diff");
   const [changesOpen, setChangesOpen] = useState(true);
-  const [pulls, setPulls] = useState<Loading<PullRequestRow[]>>({ status: "loading" });
+  const [pulls, setPulls] = useState<Loading<PullsAnswer>>({ status: "loading" });
   const [health, setHealth] = useState<Loading<Health>>({ status: "loading" });
 
   const loadPulls = useCallback(() => {
     setPulls({ status: "loading" });
-    fetchPulls()
-      .then((value) => setPulls({ status: "ok", value }))
+    fetch("/api/pulls")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((value: PullsAnswer) => setPulls({ status: "ok", value }))
       .catch(() => setPulls({ status: "error" }));
   }, []);
 
@@ -119,15 +165,27 @@ export function SidePanel() {
         : "text-[var(--to-ink-3)] hover:text-[var(--to-ink-2)]"
     }`;
 
+  const countsLine =
+    pulls.status === "ok"
+      ? `${pulls.value.counts.open} open · ${pulls.value.counts.merged} merged`
+      : null;
+
+  const cardClass =
+    "rounded-[var(--to-radius)] border border-[var(--to-line)] bg-[var(--to-surface)] p-2";
+
   return (
     <aside
       aria-label="Repository and deployment"
-      className="sticky top-0 hidden h-dvh w-[19rem] shrink-0 overflow-y-auto border-l border-[var(--to-line)] px-3 py-3 xl:block"
+      className="sticky top-0 hidden h-dvh w-[19rem] shrink-0 overflow-y-auto border-l border-[var(--to-line)] px-3 pt-[3.75rem] pb-3 xl:block"
     >
       <div className="flex flex-col gap-3">
         {/* ---- Diff / Checks -------------------------------------------- */}
-        <section className="rounded-[var(--to-radius)] border border-[var(--to-line)] bg-[var(--to-surface)] p-2">
-          <div role="tablist" aria-label="Panel" className="flex gap-1 rounded-[var(--to-radius-sm)] bg-[var(--to-surface-2)] p-1">
+        <section className={cardClass}>
+          <div
+            role="tablist"
+            aria-label="Panel"
+            className="flex gap-1 rounded-[var(--to-radius-sm)] bg-[var(--to-surface-2)] p-1"
+          >
             <button
               type="button"
               role="tab"
@@ -150,26 +208,40 @@ export function SidePanel() {
 
           {tab === "diff" ? (
             <div className="pt-1">
-              <button
-                type="button"
-                aria-expanded={changesOpen}
-                onClick={() => setChangesOpen((open) => !open)}
-                className="flex w-full items-center gap-2 rounded-[var(--to-radius-sm)] px-2 py-2 text-left text-sm text-[var(--to-ink)] transition-colors hover:bg-[var(--to-surface-2)]"
-              >
-                <FileDiff size={16} className="shrink-0 text-[var(--to-ink-3)]" aria-hidden />
-                <span className="flex-1">View all changes</span>
-                <ChevronRight
-                  size={16}
-                  aria-hidden
-                  className={`shrink-0 text-[var(--to-ink-3)] transition-transform ${changesOpen ? "rotate-90" : ""}`}
-                />
-              </button>
+              <div className="flex items-center">
+                <button
+                  type="button"
+                  aria-expanded={changesOpen}
+                  onClick={() => setChangesOpen((open) => !open)}
+                  className="flex min-w-0 flex-1 items-center gap-2 rounded-[var(--to-radius-sm)] px-2 py-2 text-left text-sm text-[var(--to-ink)] transition-colors hover:bg-[var(--to-surface-2)]"
+                >
+                  <FileDiff size={16} className="shrink-0 text-[var(--to-ink-3)]" aria-hidden />
+                  <span className="flex-1 truncate">View all changes</span>
+                  {countsLine && (
+                    <span className="shrink-0 text-xs text-[var(--to-ink-3)]">{countsLine}</span>
+                  )}
+                  <ChevronRight
+                    size={16}
+                    aria-hidden
+                    className={`shrink-0 text-[var(--to-ink-3)] transition-transform ${changesOpen ? "rotate-90" : ""}`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={loadPulls}
+                  aria-label="Refresh the pull request list"
+                  title="Refresh"
+                  className="mr-1 shrink-0 rounded-[var(--to-radius-sm)] p-1.5 text-[var(--to-ink-3)] transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
+                >
+                  <RefreshCw size={14} aria-hidden />
+                </button>
+              </div>
 
               {changesOpen && (
                 <div className="border-t border-[var(--to-line)] pt-1">
                   {pulls.status === "loading" && (
                     <p className="px-2 py-3 text-[0.8125rem] text-[var(--to-ink-3)]">
-                      Loading pull requests from GitHub…
+                      Loading pull requests…
                     </p>
                   )}
                   {pulls.status === "error" && (
@@ -186,13 +258,13 @@ export function SidePanel() {
                       </button>
                     </div>
                   )}
-                  {pulls.status === "ok" && pulls.value.length === 0 && (
+                  {pulls.status === "ok" && pulls.value.pulls.length === 0 && (
                     <p className="px-2 py-3 text-[0.8125rem] text-[var(--to-ink-3)]">
                       No pull requests yet.
                     </p>
                   )}
                   {pulls.status === "ok" &&
-                    pulls.value.map((pr) => (
+                    pulls.value.pulls.map((pr) => (
                       <a
                         key={pr.number}
                         href={pr.url}
@@ -205,7 +277,12 @@ export function SidePanel() {
                         <span className="shrink-0 font-medium text-[var(--to-ink)]">
                           PR #{pr.number}
                         </span>
-                        <span className="truncate text-[var(--to-ink-3)]">{pr.title}</span>
+                        <span className="min-w-0 flex-1 truncate text-[var(--to-ink-3)]">
+                          {pr.title}
+                        </span>
+                        <span className="shrink-0 text-xs text-[var(--to-ink-3)]">
+                          {relativeTime(pr.updatedAt)}
+                        </span>
                       </a>
                     ))}
                   <a
@@ -275,6 +352,7 @@ export function SidePanel() {
                       type="button"
                       onClick={loadHealth}
                       aria-label="Run the checks again"
+                      title="Refresh"
                       className="rounded-[var(--to-radius-sm)] p-1 text-[var(--to-ink-3)] transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
                     >
                       <RefreshCw size={14} aria-hidden />
@@ -282,12 +360,39 @@ export function SidePanel() {
                   </div>
                 </>
               )}
+
+              <div className="mt-1 border-t border-[var(--to-line)] pt-1">
+                <Link
+                  href="/settings"
+                  className="flex items-center gap-2.5 rounded-[var(--to-radius-sm)] px-3 py-2 text-[0.8125rem] text-[var(--to-ink-2)] transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
+                >
+                  <KeyRound size={14} className="shrink-0 text-[var(--to-ink-3)]" aria-hidden />
+                  <span className="flex-1">Model settings</span>
+                  <ChevronRight size={14} className="shrink-0 text-[var(--to-ink-3)]" aria-hidden />
+                </Link>
+                <Link
+                  href="/settings"
+                  className="flex items-center gap-2.5 rounded-[var(--to-radius-sm)] px-3 py-2 text-[0.8125rem] text-[var(--to-ink-2)] transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
+                >
+                  <LayoutGrid size={14} className="shrink-0 text-[var(--to-ink-3)]" aria-hidden />
+                  <span className="flex-1">Connector settings</span>
+                  <ChevronRight size={14} className="shrink-0 text-[var(--to-ink-3)]" aria-hidden />
+                </Link>
+              </div>
             </div>
           )}
         </section>
 
+        {/* ---- This workspace -------------------------------------------- */}
+        <section className={cardClass} aria-label="This workspace">
+          <h2 className="px-2 pt-1 pb-1.5 text-sm text-[var(--to-ink-2)]">This workspace</h2>
+          <StatRow icon={<FileText size={14} />} label="Reports in this chat" value={reports} />
+          <StatRow icon={<MessageSquare size={14} />} label="Messages" value={messages} />
+          <StatRow icon={<ClipboardList size={14} />} label="Plans tracked" value={plans} />
+        </section>
+
         {/* ---- Connectors ------------------------------------------------ */}
-        <section className="rounded-[var(--to-radius)] border border-[var(--to-line)] bg-[var(--to-surface)] p-2">
+        <section className={cardClass}>
           <div className="flex items-center justify-between px-2 pt-1 pb-1.5">
             <h2 className="text-sm text-[var(--to-ink-2)]">Connectors</h2>
             <Link
@@ -309,6 +414,7 @@ export function SidePanel() {
             <GithubMark size={16} className="shrink-0" />
             <span className="flex-1">GitHub</span>
             <span className="truncate text-xs text-[var(--to-ink-3)]">nttare0/Load-Bearing.</span>
+            <Dot on={pulls.status === "ok"} />
           </a>
           <a
             href={VERCEL_PROJECT_URL}
@@ -319,6 +425,7 @@ export function SidePanel() {
             <VercelMark size={16} className="shrink-0" />
             <span className="flex-1">Vercel</span>
             <span className="truncate text-xs text-[var(--to-ink-3)]">load-bearing</span>
+            <Dot on={health.status === "ok"} />
           </a>
         </section>
       </div>

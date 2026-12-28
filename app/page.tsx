@@ -995,7 +995,11 @@ export default function Home() {
 
       {/* The right-hand panel: this repo's pull requests and this deployment's
           health, beside the thread on wide screens. */}
-      <SidePanel />
+      <SidePanel
+        reports={reportsOf(current, analyses).length}
+        plans={plans.length}
+        messages={current.messages.length}
+      />
       </div>
 
       {/* Below 768px the sidebar is hidden, so these controls move to the
