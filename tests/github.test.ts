@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fetchPulls, GITHUB_REPO, parsePulls, relativeTime, summarizePulls } from "../lib/github";
+import { fetchPullTotals, fetchPulls, GITHUB_REPO, parsePulls, relativeTime } from "../lib/github";
 
 /**
  * The side panel's pull-request list, at the fetch boundary. The mapping
@@ -83,10 +83,23 @@ test("updated_at passes through to the row, and a missing one reads empty", () =
   assert.equal(rows[1].updatedAt, "");
 });
 
-test("the header counts each state", () => {
-  const rows = parsePulls(payload);
-  assert.deepEqual(summarizePulls(rows), { open: 1, merged: 1, closed: 1 });
-  assert.deepEqual(summarizePulls([]), { open: 0, merged: 0, closed: 0 });
+test("the header totals come from GitHub's search counts, never from the sample", async () => {
+  const asked: string[] = [];
+  const stub = async (input: unknown) => {
+    const url = String(input);
+    asked.push(url);
+    const total = url.includes("is%3Amerged") || url.includes("is:merged") ? 47 : 0;
+    return { ok: true, status: 200, json: async () => ({ total_count: total }) } as Response;
+  };
+  const totals = await fetchPullTotals(stub as typeof fetch);
+  assert.deepEqual(totals, { open: 0, merged: 47 });
+  assert.equal(asked.length, 2);
+  assert.ok(asked.every((u) => u.includes("/search/issues")));
+});
+
+test("a search answer without a numeric total is a failure, not a zero", async () => {
+  const stub = async () => ({ ok: true, status: 200, json: async () => ({ total_count: "many" }) }) as Response;
+  await assert.rejects(fetchPullTotals(stub as typeof fetch), /without a total_count/);
 });
 
 test("relative time is coarse, and honest about garbage", () => {

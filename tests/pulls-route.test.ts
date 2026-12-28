@@ -34,12 +34,17 @@ const payload = [
   },
 ];
 
-test("GET returns the mapped pulls with header counts", async () => {
-  let asked = "";
+test("GET returns the mapped pulls with the repository's real totals", async () => {
+  const asked: string[] = [];
   let userAgent = "";
   globalThis.fetch = (async (input: unknown, init?: { headers?: Record<string, string> }) => {
-    asked = String(input);
+    const url = String(input);
+    asked.push(url);
     userAgent = init?.headers?.["User-Agent"] ?? "";
+    if (url.includes("/search/issues")) {
+      const total = url.includes("merged") ? 47 : 2;
+      return { ok: true, status: 200, json: async () => ({ total_count: total }) } as Response;
+    }
     return { ok: true, status: 200, json: async () => payload } as Response;
   }) as typeof fetch;
 
@@ -47,15 +52,33 @@ test("GET returns the mapped pulls with header counts", async () => {
   assert.equal(response.status, 200);
   const data = (await response.json()) as {
     pulls: { number: number; state: string; updatedAt: string }[];
-    counts: { open: number; merged: number; closed: number };
+    counts: { open: number; merged: number } | null;
   };
-  assert.match(asked, /api\.github\.com\/repos\/nttare0\/Load-Bearing\.\/pulls/);
+  assert.ok(asked.some((u) => /api\.github\.com\/repos\/nttare0\/Load-Bearing\.\/pulls/.test(u)));
   assert.equal(userAgent, "load-bearing-side-panel");
   assert.equal(data.pulls.length, 2);
   assert.equal(data.pulls[0].state, "open");
   assert.equal(data.pulls[1].state, "merged");
   assert.equal(data.pulls[0].updatedAt, "2026-12-28T11:00:00Z");
-  assert.deepEqual(data.counts, { open: 1, merged: 1, closed: 0 });
+  // Totals from the search index (2 open, 47 merged) — not counted from
+  // the two rows on the page, which would be invented data.
+  assert.deepEqual(data.counts, { open: 2, merged: 47 });
+});
+
+test("when the totals cannot be read, the list still ships and counts are null", async () => {
+  globalThis.fetch = (async (input: unknown) => {
+    const url = String(input);
+    if (url.includes("/search/issues")) {
+      return { ok: false, status: 503, json: async () => ({}) } as Response;
+    }
+    return { ok: true, status: 200, json: async () => payload } as Response;
+  }) as typeof fetch;
+
+  const response = await GET();
+  assert.equal(response.status, 200);
+  const data = (await response.json()) as { pulls: unknown[]; counts: unknown };
+  assert.equal(data.pulls.length, 2);
+  assert.equal(data.counts, null);
 });
 
 test("an unreachable GitHub is a 502 with a sentence, not an empty list", async () => {
