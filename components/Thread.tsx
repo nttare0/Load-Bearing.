@@ -105,7 +105,7 @@ export function Thread({
                   {message.text}
                 </p>
                 <p className="text-[0.75rem] leading-[1.55] text-ink-3">
-                  Done in your connected apps. The step-by-step record is in the Act activity card.
+                  From an earlier version of this chat, when Load-Bearing could act in connected apps.
                 </p>
               </div>
             )}

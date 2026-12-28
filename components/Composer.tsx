@@ -29,12 +29,11 @@ const levelLabel = (level: Effort) => THINKING[level].label;
 
 /**
  * What the strip calls each destination. Short forms of INTENT_LABEL: the
- * strip has one line, and "Acting in your connected apps" is the whole line.
+ * strip has one line, and "Answering from your workspace" is the whole line.
  */
 const DESTINATION_LABEL: Record<Intent, string> = {
   plan: "Plan",
   question: "Question",
-  act: "Act · connected apps",
 };
 
 const levelFromLabel = (label: string): Effort | null =>
@@ -128,7 +127,7 @@ export function Composer({
         showModel={false}
         headerText=""
         commands={[]}
-        placeholder="Paste a plan, ask about it, or tell it to act — “send the summary to #general”…"
+        placeholder="Paste a plan to test it, or ask anything…"
         value={text}
         onValueChange={setText}
         draft={draft}
@@ -182,10 +181,10 @@ export function Composer({
                 ? "border-[var(--to-border-strong)] text-ink-2"
                 : "border-[var(--to-border)] text-ink-3"
             }`}
-            title="One box, three destinations: a plan is analysed, a question is answered from this chat, an instruction acts in your connected apps. On send the model makes the final call; this previews the fallback guess."
+            title="One box, two destinations: a plan is analysed, a question is answered from this chat. On send the model makes the final call; this previews the fallback guess."
           >
             <Sparkles className="size-3" aria-hidden />
-            {predicted ? DESTINATION_LABEL[predicted] : "Plan · Question · Act"}
+            {predicted ? DESTINATION_LABEL[predicted] : "Plan · Question"}
           </span>
         )}
 

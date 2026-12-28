@@ -11,7 +11,6 @@ import { assignKeys } from "@/lib/diff";
 import type { ReasonStep } from "@/lib/reasoning";
 import { planForRun, previousRun, readPlans, recordRun, writePlans, type Plan } from "@/lib/plans";
 import { ThreadWorkspace } from "@/components/ThreadWorkspace";
-import { AgentPanel } from "@/components/AgentPanel";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SidebarControls } from "@/components/sidebar-controls";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -90,16 +89,6 @@ export default function Home() {
   const [mode, setMode] = useState<"demo" | "live" | null>(null);
   /** The simulation skill, as reported by the server. Off unless it says otherwise. */
   const [mirofish, setMirofish] = useState(false);
-  /** The Act harness panel, shown in the workspace in place of the thread.
-   *  There is no Act button: typing an instruction in the composer routes
-   *  here (the third intent), and picking a chat routes back. */
-  const [actOpen, setActOpen] = useState(false);
-  /** The composer-sent goal waiting for the panel. The nonce makes each
-   *  send a fresh run, even when the words repeat. */
-  const [autoGoal, setAutoGoal] = useState<{ text: string; nonce: number } | null>(null);
-  /** A goal handed over from Settings ("+ Connect Gmail"), picked up and
-   *  cleared on load, then run through the same Act destination. */
-  const pendingGoalRef = useRef<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [workspaceReadIssue, setWorkspaceReadIssue] = useState<WorkspaceReadIssue | null>(null);
   // Keep workspace writes disabled until hydration confirms the stored list is
@@ -151,16 +140,6 @@ export default function Home() {
       if (stored) setAnalyses(JSON.parse(stored) as Record<string, Analysis>);
       setLeftOpen(localStorage.getItem(LS_RAIL) !== "0");
       setLlm(readSettings());
-      const pendingGoal = localStorage.getItem("load-bearing:pending-goal");
-      if (pendingGoal) {
-        localStorage.removeItem("load-bearing:pending-goal");
-        try {
-          const text = (JSON.parse(pendingGoal) as { text?: unknown }).text;
-          if (typeof text === "string" && text.trim()) pendingGoalRef.current = text;
-        } catch {
-          // A malformed handoff is dropped, not routed anywhere.
-        }
-      }
       const savedThinking = localStorage.getItem(LS_THINKING);
       if (savedThinking === "quick" || savedThinking === "think" || savedThinking === "deep") {
         setThinking(savedThinking);
@@ -519,35 +498,8 @@ export default function Home() {
   );
 
   /**
-   * Act: the third destination of the one box.
-   *
-   * The goal lands in the thread as the person's message, the harness runs
-   * as an activity card inline in that same thread (above the composer, not
-   * instead of it), and the first step is proposed automatically. When the
-   * model finishes, the closing summary is appended as an Act turn, so the
-   * record survives even if the activity card is reset. No button anywhere:
-   * the composer is the only entry.
-   */
-  const act = useCallback(
-    (text: string) => {
-      append({ id: newId(), role: "user", text, at: new Date().toISOString() });
-      setActOpen(true);
-      setAutoGoal({ text, nonce: Date.now() });
-    },
-    [append]
-  );
-
-  // A goal handed over from Settings lands through the same destination,
-  // once hydration has somewhere to append it.
-  useEffect(() => {
-    if (!hydrated || !currentId || !pendingGoalRef.current) return;
-    const goalText = pendingGoalRef.current;
-    pendingGoalRef.current = null;
-    act(goalText);
-  }, [hydrated, currentId, act]);
-
-  /**
-   * Send: one box, three destinations, chosen by the model.
+   * Send: one box, two destinations — appraise a plan, or answer in chat —
+   *   chosen by the model.
    *
    * The composer used to make the person pick Ask or Agent before sending, using
    * a regex to guess a default. Both halves of that were the app's job. Now the
@@ -577,7 +529,7 @@ export default function Home() {
       // The default when the classifier cannot be reached is the same guess
       // the composer predicted with — never a hard-coded "plan", which is how
       // a greeting used to become an error turn.
-      let intent: "plan" | "question" | "act" = guessIntent(text);
+      let intent: "plan" | "question" = guessIntent(text);
       let guessed = true;
       try {
         const response = await fetch("/api/intent", {
@@ -587,10 +539,10 @@ export default function Home() {
         });
         if (response.ok) {
           const data = (await response.json()) as {
-            intent?: "plan" | "question" | "act";
+            intent?: "plan" | "question";
             fallback?: boolean;
           };
-          if (data.intent === "plan" || data.intent === "question" || data.intent === "act") {
+          if (data.intent === "plan" || data.intent === "question") {
             intent = data.intent;
             guessed = data.fallback === true;
           }
@@ -600,7 +552,6 @@ export default function Home() {
       }
 
       if (intent === "question") await ask(text, effort, files);
-      else if (intent === "act") act(text);
       else await analyze(text, keep, { effort, files });
 
       // One line on the turn, so the routing is not invisible work. Only shown
@@ -610,13 +561,11 @@ export default function Home() {
         toast.message(
           intent === "question"
             ? "Answered from your workspace. Add a model key in Settings and this decides itself."
-            : intent === "act"
-              ? "Acted in your connected apps. Add a model key in Settings and this decides itself."
-              : "Ran the five passes. Add a model key in Settings and this decides itself."
+            : "Ran the five passes. Add a model key in Settings and this decides itself."
         );
       }
     },
-    [analyze, ask, act, current]
+    [analyze, ask, current]
   );
 
   /** Run a plan again from its latest text, without re-pasting it. */
@@ -903,7 +852,6 @@ export default function Home() {
     <SidebarProvider open={leftOpen} onOpenChange={setChatsOpen} className="relative min-h-dvh">
       <AppSidebar
         onCreate={() => {
-          setActOpen(false);
           create();
         }}
         chats={
@@ -917,7 +865,6 @@ export default function Home() {
               }))}
               currentId={currentId}
               onSelect={(id) => {
-                setActOpen(false);
                 select(id);
               }}
               onDelete={remove}
@@ -1036,25 +983,6 @@ export default function Home() {
             busy={busy}
             reasoning={reasoning}
             composer={composer}
-            activity={
-              // Always mounted (hidden until an Act turn opens it) so a run
-              // in progress and the composer's draft both survive switching
-              // chats — the same reason the thread itself stays mounted.
-              <div className={actOpen ? undefined : "hidden"}>
-                <AgentPanel
-                  autoGoal={autoGoal}
-                  onFinish={(summary) =>
-                    append({
-                      id: newId(),
-                      role: "assistant",
-                      kind: "act",
-                      text: summary,
-                      at: new Date().toISOString(),
-                    })
-                  }
-                />
-              </div>
-            }
             mirofish={mirofish}
             demo={mode === "demo"}
             onExample={(text) => setDraftPlan(text)}
@@ -1063,11 +991,10 @@ export default function Home() {
         </main>
       </div>
 
-      {/* Below 768px the sidebar is hidden, so these three destinations move to
-          the bottom of the screen instead of disappearing entirely. */}
+      {/* Below 768px the sidebar is hidden, so these controls move to the
+          bottom of the screen instead of disappearing entirely. */}
       <MobileBar
         onNewChat={() => {
-          setActOpen(false);
           create();
         }}
         onChats={chats.toggle}

@@ -21,27 +21,27 @@
  * leave to a guess: anything shorter than the shortest acceptable plan
  * (`PLAN_MIN_LENGTH`, the same bound `/api/analyze` enforces) cannot be
  * appraised, so routing it to "plan" only earns the person an error turn for
- * saying hello. Short messages are conversation — "question" — unless they
- * are plainly instructions to act. `shortcutIntent` says so deterministically,
- * and both the fallback and the route apply it before anything else.
+ * saying hello. Short messages are conversation — "question".
+ * `shortcutIntent` says so deterministically, and both the fallback and the
+ * route apply it before anything else.
  *
- * A third destination joined the first two: "act" — carry something out in
- * the person's connected apps (the harness in lib/agent.ts). It is still one
- * box and still the model's call: no Act button, no mode switch. The panel
- * the act destination runs in is part of the workspace, not a route.
+ * There are exactly two destinations: appraise a plan, or answer in chat.
+ * Load-Bearing does not act in other apps. A message that asks for something
+ * to be done elsewhere ("send this to #general", "check my inbox") is
+ * answered in words — a draft, an explanation, a breakdown — and labelled
+ * as the chat answer it is.
  */
 
-export type Intent = "plan" | "question" | "act";
+export type Intent = "plan" | "question";
 
 /** One line, so the classifier cannot wander off into an explanation. */
 export const INTENT_PROMPT = `You label a single message sent to a plan-analysis tool. Answer with exactly one word.
 
 - "plan" — the message states an intention, a decision, a strategy, or a course of action. It asserts things about the world that could be wrong: a number, a date, a market, a cost, a customer, a capability. A plan must assert something checkable or describe a course of action with substance; merely naming a topic is not a plan.
-- "question" — the message wants an answer or a conversation, not an appraisal: it asks for information about a report already in the workspace, about a concept, or about what to do next. Greetings and small talk ("hi", "thanks", "how are you") are questions. So are short fragments and topic phrases that assert nothing — "building an agent harness", "ideas for pricing" — where the person is opening a conversation or naming a topic to talk about.
-- "act" — the message asks for something to be done or fetched now in the person's connected apps or outside services: send, post, create, update, delete, schedule, or check their mail, calendar, messages or documents. The outcome is an action or a retrieval in another app — not an analysis, not an answer from this workspace.
+- "question" — the message wants an answer or a conversation, not an appraisal: it asks for information about a report already in the workspace, about a concept, or about what to do next. Greetings and small talk ("hi", "thanks", "how are you") are questions. So are short fragments and topic phrases that assert nothing — "building an agent harness", "ideas for pricing" — where the person is opening a conversation or naming a topic to talk about. Requests to do things in other apps ("send this to #general", "check my inbox", "make a ticket for it") are also questions: this tool cannot act in other apps, so they are answered in words — a draft, an explanation, a breakdown — never appraised as plans.
 
-A message that asks a question about a plan it also describes is a "question". A request to carry the plan out ("send this to #general", "make a ticket for it") is "act".
-Do not explain. Output only plan, question, or act.`;
+A message that asks a question about a plan it also describes is a "question".
+Do not explain. Output only plan or question.`;
 
 /** Trim to the shape the classifier needs; the whole plan is wasteful and slow. */
 export function intentSample(text: string, limit = 600): string {
@@ -56,48 +56,34 @@ export function intentSample(text: string, limit = 600): string {
  */
 export const PLAN_MIN_LENGTH = 40;
 
-/**
- * Imperatives aimed at other apps. Deliberately narrow: this is the rule
- * layer, and a plan that opens with "Send our riders…" deserves the
- * classifier, not this net. A polite opener ("please send…", "can you
- * check…") does not stop an instruction being one.
- */
-const ACT_START =
-  /^(?:please\s+|can you\s+|could you\s+)?(send|post|create|add|delete|remove|update|schedule|book|email|message|remind|fetch|check|list|connect)\b\s*(.*)$/i;
-
-/**
- * Trailing filler that is not an object: "check again" asks for nothing in
- * particular to be checked. A bare verb plus filler is a follow-up, not an
- * instruction — "connect Slack" names something to connect, "check again"
- * does not name anything to check.
- */
-const TRAILING_FILLER = /(?:^|\s)(?:again|please|now)\s*$/i;
-
 /** How a conversation opens. Short ones only: a long message that begins
  *  "Hi team," goes on to say something, and that something decides. */
 const GREETING_START = /^(hi|hy|hiya|hello|hey|good morning|good afternoon|good evening|thanks|thank you|ok|okay|yes|no|yo)\b/i;
 
 /**
+ * Imperative openings. In the fallback these are chat requests — "check my
+ * inbox for…", "send a draft of…" — answered in words. A plan rarely opens
+ * with a bare verb aimed at the reader; it opens with what will be true.
+ */
+const IMPERATIVE_START =
+  /^(?:please\s+|can you\s+|could you\s+)?(send|post|create|add|delete|remove|update|schedule|book|email|message|remind|fetch|check|list|connect|write|draft|explain|show|give|tell)\b/i;
+
+/**
  * The part of routing that needs no model.
  *
- * Act commands are acts at any length — "connect Slack" is twelve words of
- * pure instruction. Everything else under `PLAN_MIN_LENGTH` is a question:
- * the plan route would refuse it, and an answer (or a short conversation) is
- * strictly better than an error turn for saying hello. Longer messages
- * return null and the classifier decides.
+ * Everything under `PLAN_MIN_LENGTH` is a question: the plan route would
+ * refuse it, and an answer (or a short conversation) is strictly better
+ * than an error turn for saying hello. Longer messages return null and
+ * the classifier decides.
  */
 export function shortcutIntent(text: string): Intent | null {
   const trimmed = text.trim();
   if (!trimmed) return null;
-  const actMatch = ACT_START.exec(trimmed);
-  if (actMatch) {
-    const rest = (actMatch[2] ?? "").trim().replace(TRAILING_FILLER, "").trim();
-    if (rest) return "act";
-    // A bare verb with only filler after it ("check again") falls through:
-    // under PLAN_MIN_LENGTH it is conversation, and over it the classifier
-    // gets the final word.
-  }
   if (trimmed.length < PLAN_MIN_LENGTH) return "question";
+  // Long instructions ("send … to #general") are answered in words too;
+  // only a plan description — which is not a bare imperative aimed at the
+  // reader — goes on to the classifier.
+  if (IMPERATIVE_START.test(trimmed)) return "question";
   return null;
 }
 
@@ -106,8 +92,8 @@ export function shortcutIntent(text: string): Intent | null {
  *
  * Long messages are plans: a question that takes 600 characters to ask is,
  * in practice, a plan with a question mark at the end. Short ones are
- * conversation or acts by `shortcutIntent`; the rest are read for
- * interrogative shape.
+ * conversation by `shortcutIntent`; the rest are read for interrogative
+ * or imperative shape.
  */
 export function guessIntent(text: string): Intent {
   const trimmed = text.trim();
@@ -119,6 +105,7 @@ export function guessIntent(text: string): Intent {
   if (/^(what|why|how|which|should|is|are|can|could|do|does|who|when|where)\b/i.test(trimmed)) {
     return "question";
   }
+  if (IMPERATIVE_START.test(trimmed)) return "question";
   return "plan";
 }
 
@@ -126,7 +113,6 @@ export function guessIntent(text: string): Intent {
 export function readIntent(answer: string, fallback: Intent): Intent {
   const word = answer.trim().toLowerCase().replace(/[^a-z]/g, "");
   if (word.startsWith("question")) return "question";
-  if (word.startsWith("act")) return "act";
   if (word.startsWith("plan")) return "plan";
   return fallback;
 }
@@ -135,5 +121,4 @@ export function readIntent(answer: string, fallback: Intent): Intent {
 export const INTENT_LABEL: Record<Intent, string> = {
   plan: "Analysing a plan",
   question: "Answering from your workspace",
-  act: "Acting in your connected apps",
 };

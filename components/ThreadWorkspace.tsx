@@ -30,7 +30,6 @@ export function ThreadWorkspace({
   busy,
   reasoning,
   composer,
-  activity,
   mirofish,
   demo,
   onExample,
@@ -46,9 +45,6 @@ export function ThreadWorkspace({
   /** The thinking steps of the run in progress, streamed. */
   reasoning?: ReasonStep[];
   composer: ReactNode;
-  /** Agent activity for the current turn, rendered inline in the timeline
-   *  (above the composer), never as a replacement for the thread. */
-  activity?: ReactNode;
   mirofish?: boolean;
   /** No model configured: what comes back is a worked example, not your plan. */
   demo?: boolean;
@@ -96,7 +92,7 @@ export function ThreadWorkspace({
               placeholder in the box already says what to do. */}
           <p className="mx-auto max-w-[32rem] text-center text-[0.875rem] leading-[1.55] text-ink-3">
             Paste a plan to test the assumptions it rests on, ask what this workspace
-            already knows, or tell Load-Bearing to act in your connected apps — one box
+            already knows — one box
             decides which.
           </p>
         </div>
@@ -106,8 +102,6 @@ export function ThreadWorkspace({
         {demo && <DemoNotice className="mx-auto max-w-[42rem]" />}
 
         {firstRun && <div className="mx-auto w-full max-w-[42rem]">{firstRun}</div>}
-
-        {activity}
 
         <div className="mx-auto w-full max-w-[42rem]">{composer}</div>
 
@@ -145,7 +139,6 @@ export function ThreadWorkspace({
         onRerun={onRerun}
         busy={busy}
       />
-      {activity && <div className="mx-auto w-full max-w-[42rem]">{activity}</div>}
       {busy && (
         /* The wait, with its contents: the panel streams what the model is
            doing and finding, above the composer that is currently disabled.

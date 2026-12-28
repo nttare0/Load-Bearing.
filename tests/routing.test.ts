@@ -5,8 +5,8 @@ import { POST as askPOST } from "../app/api/ask/route";
 
 /**
  * The send path, at the route boundary: a greeting must come back as a
- * question without any model being consulted, an instruction in another app
- * as an act, and — with no key configured anywhere — "hi" must get a
+ * question without any model being consulted, an instruction aimed at
+ * another app as a chat question, and — with no key configured anywhere — "hi" must get a
  * greeting back from the ask route's demo answer, not a lecture about
  * reports. These are the exact messages from the bug report.
  */
@@ -34,16 +34,18 @@ test("a bare topic phrase is a question, not a plan to reject", async () => {
   assert.equal(data.intent, "question");
 });
 
-test("a bare follow-up like \"check again\" is a question, not an act", async () => {
+test("a bare follow-up like \"check again\" is a question", async () => {
   const response = await intentPOST(intentRequest("check again"));
   const data = (await response.json()) as { intent?: string };
   assert.equal(data.intent, "question");
 });
 
-test("a short instruction to another app is still an act", async () => {
+test("an instruction aimed at another app is answered as chat, never executed", async () => {
+  // There is no act destination any more: the chat answers in words (a
+  // draft, a breakdown) and nothing runs anywhere.
   const response = await intentPOST(intentRequest("Send the standup summary to #general"));
   const data = (await response.json()) as { intent?: string };
-  assert.equal(data.intent, "act");
+  assert.equal(data.intent, "question");
 });
 
 test("demo ask answers a greeting with a greeting", async (t) => {
