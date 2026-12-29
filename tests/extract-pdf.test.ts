@@ -142,3 +142,127 @@ test("unmappable, non-printable hex is left out rather than guessed", async () =
   const pdf = buildPdf("BT /F1 24 Tf 72 720 Td <0102030405060708> Tj ET");
   assert.equal(await extractPdfText(pdf), "");
 });
+
+/**
+ * Multi-font files: the same code means different characters in different
+ * fonts, so decoding must follow the font each operand was drawn with.
+ * (A single merged map garbled a real blueprint PDF into substitution
+ * soup — letters dropped and swapped fragment by fragment.)
+ */
+function makePdf(entries: Array<readonly [number, string | Buffer]>): Buffer {
+  const sorted = [...entries].sort((a, b) => a[0] - b[0]);
+  const parts: Buffer[] = [Buffer.from("%PDF-1.4\n", "latin1")];
+  const offsets = new Map<number, number>();
+  let length = parts[0].length;
+  for (const [num, body] of sorted) {
+    const buf = Buffer.isBuffer(body) ? body : Buffer.from(body, "latin1");
+    offsets.set(num, length);
+    const head = Buffer.from(`${num} 0 obj\n`, "latin1");
+    const tail = Buffer.from("\nendobj\n", "latin1");
+    parts.push(head, buf, tail);
+    length += head.length + buf.length + tail.length;
+  }
+  const maxNum = sorted[sorted.length - 1][0];
+  let xref = `xref\n0 ${maxNum + 1}\n0000000000 65535 f \n`;
+  for (let n = 1; n <= maxNum; n++) {
+    const off = offsets.get(n);
+    xref += off === undefined ? "0000000000 65535 f \n" : `${String(off).padStart(10, "0")} 00000 n \n`;
+  }
+  xref += `trailer\n<< /Size ${maxNum + 1} /Root 1 0 R >>\nstartxref\n${length}\n%%EOF\n`;
+  parts.push(Buffer.from(xref, "latin1"));
+  return Buffer.concat(parts);
+}
+
+const CATALOG = "<< /Type /Catalog /Pages 2 0 R >>";
+const PAGES = "<< /Type /Pages /Kids [3 0 R] /Count 1 >>";
+
+function pageWithFonts(fontDict: string): string {
+  return `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << ${fontDict} >> >> >>`;
+}
+
+function cidFont(toUnicodeObj: number): string {
+  return `<< /Type /Font /Subtype /Type0 /BaseFont /FakeCID /Encoding /Identity-H /DescendantFonts [9 0 R] /ToUnicode ${toUnicodeObj} 0 R >>`;
+}
+
+test("two CID fonts mapping the same code differently each read their own", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [3, pageWithFonts("/F2 5 0 R /F3 6 0 R")],
+    [4, streamObject("BT /F2 24 Tf <0001> Tj /F3 24 Tf <0001> Tj ET")],
+    [5, cidFont(7)],
+    [6, cidFont(8)],
+    [7, cmapObject("1 beginbfchar\n<0001> <0041>\nendbfchar")],
+    [8, cmapObject("1 beginbfchar\n<0001> <0042>\nendbfchar")],
+  ]);
+  assert.equal(await extractPdfText(pdf), "A B");
+});
+
+test("a simple font's literal text is not remapped by a CID font's CMap", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [3, pageWithFonts("/F1 5 0 R /F2 6 0 R")],
+    [4, streamObject("BT /F1 24 Tf (Hi) Tj /F2 24 Tf <0001> Tj ET")],
+    [5, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"],
+    [6, cidFont(7)],
+    // If the maps were merged, "Hi" (bytes 0x48 0x69) would decode as "Z".
+    [7, cmapObject("2 beginbfchar\n<0001> <0058>\n<4869> <005A>\nendbfchar")],
+  ]);
+  assert.equal(await extractPdfText(pdf), "Hi X");
+});
+
+test("a font defined inside an object stream still selects its CMap", async () => {
+  const fontDict =
+    "<< /Type /Font /Subtype /Type0 /BaseFont /FakeCID /Encoding /Identity-H /ToUnicode 7 0 R >>";
+  const header = "6 0 ";
+  const decoded = header + fontDict;
+  const packed = deflateSync(Buffer.from(decoded, "latin1"));
+  const objStm = Buffer.concat([
+    Buffer.from(
+      `<< /Type /ObjStm /N 1 /First ${header.length} /Length ${packed.length} /Filter /FlateDecode >>\nstream\n`,
+      "latin1"
+    ),
+    packed,
+    Buffer.from("\nendstream", "latin1"),
+  ]);
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [3, pageWithFonts("/F2 6 0 R")],
+    [4, streamObject("BT /F2 24 Tf <0001> Tj ET")],
+    [7, cmapObject("1 beginbfchar\n<0001> <0051>\nendbfchar")],
+    [8, objStm],
+  ]);
+  assert.equal(await extractPdfText(pdf), "Q");
+});
+
+/** A stream stored with no compression at all, as some producers write CMaps. */
+function plainStreamObject(text: string): string {
+  return `<< /Length ${Buffer.byteLength(text, "latin1")} >>\nstream\n${text}\nendstream`;
+}
+
+test("uncompressed ToUnicode CMaps still decode their fonts", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [3, pageWithFonts("/F2 5 0 R /F3 6 0 R")],
+    [4, streamObject("BT /F2 24 Tf <0001> Tj /F3 24 Tf <0001> Tj ET")],
+    [5, cidFont(7)],
+    [6, cidFont(8)],
+    [7, plainStreamObject("1 beginbfchar\n<0001> <0041>\nendbfchar")],
+    [8, plainStreamObject("1 beginbfchar\n<0001> <0042>\nendbfchar")],
+  ]);
+  assert.equal(await extractPdfText(pdf), "A B");
+});
+
+test("a CMap no font dictionary references rescues an unknown font", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>"],
+    [4, streamObject("BT /F9 24 Tf <0001> Tj ET")],
+    [5, plainStreamObject("1 beginbfchar\n<0001> <0048>\nendbfchar")],
+  ]);
+  assert.equal(await extractPdfText(pdf), "H");
+});
