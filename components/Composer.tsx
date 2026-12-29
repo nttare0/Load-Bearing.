@@ -112,14 +112,20 @@ export function Composer({
           if (level) onThinking(level);
         }}
         busy={busy}
-        onSubmit={async (value, _model, { effort, files }) => {
+        onSubmit={async (value, _model, { effort, files, signal }) => {
           const read =
             files.length > 0
-              ? await readFiles(files, (pending) =>
-                  onAttachProgress?.(pending.length > 0 ? pending : null)
+              ? await readFiles(
+                  files,
+                  (pending) => onAttachProgress?.(pending.length > 0 ? pending : null),
+                  signal
                 )
-              : { texts: [], attached: [], failed: [] };
+              : { texts: [], attached: [], failed: [], aborted: false };
           onAttachProgress?.(null);
+          // Stopped mid-read: the uploads are cancelled and the pending
+          // cards cleared above. Sending anyway would fire a message the
+          // person just told the box to drop.
+          if (read.aborted) return;
           for (const name of read.failed) {
             toast.message(`Could not read ${name}, so it was not sent.`);
           }
