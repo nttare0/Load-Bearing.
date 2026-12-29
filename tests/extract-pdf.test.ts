@@ -266,3 +266,247 @@ test("a CMap no font dictionary references rescues an unknown font", async () =>
   ]);
   assert.equal(await extractPdfText(pdf), "H");
 });
+
+const SIMPLE_FONT =
+  "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+
+test("a literal string with balanced parentheses is read whole", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [3, pageWithFonts("/F1 5 0 R")],
+    [4, streamObject("BT /F1 24 Tf (Hello (world) again) Tj ET")],
+    [5, SIMPLE_FONT],
+  ]);
+  assert.equal(await extractPdfText(pdf), "Hello (world) again");
+});
+
+test("text inside a content-stream comment is not extracted", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [3, pageWithFonts("/F1 5 0 R")],
+    [4, streamObject("% (fake) Tj in a comment\nBT /F1 24 Tf (Real) Tj ET")],
+    [5, SIMPLE_FONT],
+  ]);
+  assert.equal(await extractPdfText(pdf), "Real");
+});
+
+test("a TJ array whose literal contains ] is read", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [3, pageWithFonts("/F1 5 0 R")],
+    [4, streamObject("BT /F1 24 Tf [(a]b) 10 (c)] TJ ET")],
+    [5, SIMPLE_FONT],
+  ]);
+  assert.equal(await extractPdfText(pdf), "a]bc");
+});
+
+test("a /Differences encoding remaps codes through glyph names", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [3, pageWithFonts("/F1 5 0 R")],
+    [4, streamObject("BT /F1 24 Tf (AB) Tj ET")],
+    [5, "<< /Type /Font /Subtype /TrueType /BaseFont /Fake /Encoding << /Type /Encoding /Differences [65 /uni0042] >> >>"],
+  ]);
+  // Code 65 is /uni0042 = B; code 66 is unlisted and stays B.
+  assert.equal(await extractPdfText(pdf), "BB");
+});
+
+test("a /Differences code with an unresolvable glyph name is dropped, not passed through", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [3, pageWithFonts("/F1 5 0 R")],
+    [4, streamObject("BT /F1 24 Tf (AB) Tj ET")],
+    [5, "<< /Type /Font /Subtype /TrueType /BaseFont /Fake /Encoding << /Type /Encoding /Differences [65 /FakeGlyph] >> >>"],
+  ]);
+  assert.equal(await extractPdfText(pdf), "B");
+});
+
+test("control bytes in a literal mark it as glyph codes, not text, and it is dropped", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [3, pageWithFonts("/F1 5 0 R")],
+    [4, streamObject("BT /F1 24 Tf (A\u0001B) Tj (ok) Tj ET")],
+    [5, SIMPLE_FONT],
+  ]);
+  assert.equal(await extractPdfText(pdf), "ok");
+});
+
+test("WinAnsi smart quotes in a hex string of a simple font are read as quotes", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [3, pageWithFonts("/F1 5 0 R")],
+    [4, streamObject("BT /F1 24 Tf <93486994> Tj ET")],
+    [5, SIMPLE_FONT],
+  ]);
+  assert.equal(await extractPdfText(pdf), "“Hi”");
+});
+
+test("/ActualText replaces the glyphs it wraps", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [3, pageWithFonts("/F1 5 0 R")],
+    [
+      4,
+      streamObject(
+        "/Span << /ActualText (the replacement) >> BDC BT /F1 24 Tf (glyph soup) Tj ET EMC BT /F1 24 Tf (after) Tj ET"
+      ),
+    ],
+    [5, SIMPLE_FONT],
+  ]);
+  assert.equal(await extractPdfText(pdf), "the replacement after");
+});
+
+test("/Artifact marked content (running headers and page furniture) is left out", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [3, pageWithFonts("/F1 5 0 R")],
+    [
+      4,
+      streamObject(
+        "/Artifact << >> BDC BT /F1 24 Tf (running header) Tj ET EMC BT /F1 24 Tf (body text) Tj ET"
+      ),
+    ],
+    [5, SIMPLE_FONT],
+  ]);
+  assert.equal(await extractPdfText(pdf), "body text");
+});
+
+const TWO_PAGES = "<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>";
+
+test("the same font name defined differently on two pages decodes per page", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, TWO_PAGES],
+    [3, pageWithFonts("/F2 7 0 R")],
+    [4, streamObject("BT /F2 24 Tf <0001> Tj ET")],
+    [6, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 8 0 R /Resources << /Font << /F2 9 0 R >> >> >>"],
+    [7, cidFont(10)],
+    [8, streamObject("BT /F2 24 Tf <0001> Tj ET")],
+    [9, cidFont(11)],
+    [10, cmapObject("1 beginbfchar\n<0001> <0041>\nendbfchar")],
+    [11, cmapObject("1 beginbfchar\n<0001> <0058>\nendbfchar")],
+  ]);
+  assert.equal(await extractPdfText(pdf), "A\n\nX");
+});
+
+test("pages extract in document order, not object-number order", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, TWO_PAGES],
+    [3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 9 0 R /Resources << /Font << /F1 5 0 R >> >> >>"],
+    [9, streamObject("BT /F1 24 Tf (PAGEONE) Tj ET")],
+    [6, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>"],
+    [4, streamObject("BT /F1 24 Tf (PAGETWO) Tj ET")],
+    [5, SIMPLE_FONT],
+  ]);
+  assert.equal(await extractPdfText(pdf), "PAGEONE\n\nPAGETWO");
+});
+
+test("a font defined inline in the resources still selects its CMap", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [
+      3,
+      pageWithFonts(
+        "/F2 << /Type /Font /Subtype /Type0 /BaseFont /FakeCID /Encoding /Identity-H /ToUnicode 7 0 R >>"
+      ),
+    ],
+    [4, streamObject("BT /F2 24 Tf <0001> Tj ET")],
+    [7, cmapObject("1 beginbfchar\n<0001> <0051>\nendbfchar")],
+  ]);
+  assert.equal(await extractPdfText(pdf), "Q");
+});
+
+/** A FlateDecode stream whose rows carry PNG predictor bytes (first row Sub-filtered). */
+function predictedStreamObject(text: string, columns = 8): Buffer {
+  const raw = Buffer.from(text, "latin1");
+  const rows: Buffer[] = [];
+  for (let off = 0; off < raw.length; off += columns) {
+    const padded = Buffer.alloc(columns);
+    raw.subarray(off, off + columns).copy(padded);
+    const enc = Buffer.alloc(columns + 1);
+    if (rows.length === 0) {
+      enc[0] = 1; // Sub: each byte stored as its difference from the left
+      enc[1] = padded[0];
+      for (let j = 1; j < columns; j++) enc[j + 1] = (padded[j] - padded[j - 1]) & 0xff;
+    } else {
+      enc[0] = 0; // None
+      padded.copy(enc, 1);
+    }
+    rows.push(enc);
+  }
+  const data = deflateSync(Buffer.concat(rows));
+  return Buffer.concat([
+    Buffer.from(
+      `<< /Length ${data.length} /Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns ${columns} >> >>\nstream\n`,
+      "latin1"
+    ),
+    data,
+    Buffer.from("\nendstream", "latin1"),
+  ]);
+}
+
+test("a FlateDecode stream with a PNG predictor is un-predicted before scanning", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [3, pageWithFonts("/F1 5 0 R")],
+    [4, predictedStreamObject("BT /F1 24 Tf (Predictor works) Tj ET")],
+    [5, SIMPLE_FONT],
+  ]);
+  assert.equal(await extractPdfText(pdf), "Predictor works");
+});
+
+/** A RunLengthDecode stream holding the whole content as one literal run. */
+function runLengthStreamObject(text: string): Buffer {
+  const raw = Buffer.from(text, "latin1");
+  assert.ok(raw.length < 128);
+  const body = Buffer.concat([Buffer.from([raw.length - 1]), raw, Buffer.from([128])]);
+  return Buffer.concat([
+    Buffer.from(`<< /Length ${body.length} /Filter /RunLengthDecode >>\nstream\n`, "latin1"),
+    body,
+    Buffer.from("\nendstream", "latin1"),
+  ]);
+}
+
+test("a RunLengthDecode content stream is read", async () => {
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [3, pageWithFonts("/F1 5 0 R")],
+    [4, runLengthStreamObject("BT /F1 24 Tf (Run length) Tj ET")],
+    [5, SIMPLE_FONT],
+  ]);
+  assert.equal(await extractPdfText(pdf), "Run length");
+});
+
+test("an LZWDecode content stream is read (bytes produced by an independent encoder)", async () => {
+  const data = Buffer.from(
+    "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",
+    "base64"
+  );
+  const stream = Buffer.concat([
+    Buffer.from(`<< /Length ${data.length} /Filter /LZWDecode >>\nstream\n`, "latin1"),
+    data,
+    Buffer.from("\nendstream", "latin1"),
+  ]);
+  const pdf = makePdf([
+    [1, CATALOG],
+    [2, PAGES],
+    [3, pageWithFonts("")],
+    [4, stream],
+  ]);
+  const text = await extractPdfText(pdf);
+  assert.match(text, /Line 0:/);
+  assert.match(text, /Line 89:/);
+});

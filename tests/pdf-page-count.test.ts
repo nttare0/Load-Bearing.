@@ -29,3 +29,20 @@ test("pdfPageCount does not count /Pages nodes as leaf pages", () => {
 test("pdfPageCount returns null when the bytes show no pages", () => {
   assert.equal(pdfPageCount(Buffer.from("not a pdf at all", "latin1")), null);
 });
+
+test("pdfPageCount reads /Count from inside a compressed object stream", async () => {
+  const { deflateSync } = await import("node:zlib");
+  const header = "1 0 ";
+  const inner = "<< /Type /Pages /Kids [2 0 R] /Count 5 >>";
+  const packed = deflateSync(Buffer.from(header + inner, "latin1"));
+  const pdf = Buffer.concat([
+    Buffer.from("%PDF-1.5\n1 0 obj << /Type /Catalog /Pages 3 0 R >> endobj\n", "latin1"),
+    Buffer.from(
+      `3 0 obj << /Type /ObjStm /N 1 /First ${header.length} /Length ${packed.length} /Filter /FlateDecode >>\nstream\n`,
+      "latin1"
+    ),
+    packed,
+    Buffer.from("\nendstream endobj\n%%EOF\n", "latin1"),
+  ]);
+  assert.equal(pdfPageCount(pdf), 5);
+});
