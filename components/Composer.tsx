@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import AIPrompt, { type PromptModel } from "@/components/ai-prompt";
+import AIAttachment from "@/components/ai-attachment";
 import { THINKING, type Effort } from "@/lib/effort";
 import { guessIntent, type Intent } from "@/lib/intent";
 import type { MessageFile } from "@/lib/workspace";
@@ -16,7 +17,7 @@ import { readFiles, type PendingAttachment } from "@/lib/read-files";
  * button. This component keeps what the box does not have: the strip under it
  * (where the work lands, how many reports there are, what this message looks
  * like it will become, the live stage, Keep, and whether the run is live or
- * demo), and the two-step send.
+ * demo), the files being read above the box, and the two-step send.
  *
  * Sending hands the text and the effort level to `onSend`. The page asks
  * `/api/intent` and dispatches to the pipeline or the research route; the
@@ -62,6 +63,7 @@ export function Composer({
   thinking,
   onThinking,
   onAttachProgress,
+  pendingFiles,
 }: {
   /**
    * Hand the message over. The page asks `/api/intent` and dispatches to the
@@ -86,6 +88,8 @@ export function Composer({
    * real upload share, then reading, then null when the send proceeds.
    */
   onAttachProgress?: (pending: PendingAttachment[] | null) => void;
+  /** Files mid-read, drawn above the box until their text lands. */
+  pendingFiles?: PendingAttachment[] | null;
 }) {
   const [text, setText] = useState("");
   const trimmed = text.trim();
@@ -96,6 +100,24 @@ export function Composer({
 
   return (
     <div className="flex flex-col gap-[0.5rem]">
+      {/* Files being read sit directly above the box, right-aligned like
+          the message they are about to become: the chip the thread draws
+          for a sent file uses this same width, so nothing jumps when the
+          read finishes and the turn appears. Inside the composer they also
+          stay put when the thread scrolls — the sticky bar carries them. */}
+      {pendingFiles && pendingFiles.length > 0 && (
+        <div className="flex flex-col items-end gap-2" aria-label="Files being read">
+          {pendingFiles.map((f, i) => (
+            <div key={`${f.name}-${i}`} className="w-full max-w-[24rem]">
+              <AIAttachment
+                file={{ name: f.name, size: f.size }}
+                status={f.phase}
+                uploaded={f.share}
+              />
+            </div>
+          ))}
+        </div>
+      )}
       <AIPrompt
         models={BOX_MODELS}
         defaultModel={BOX_MODELS[0].name}
