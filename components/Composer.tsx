@@ -188,7 +188,16 @@ export function Composer({
             />
             Keep
           </label>
-          <span className="lb-mono flex items-center gap-[0.25rem] text-[0.6875rem]">
+          <span
+            className="lb-mono flex items-center gap-[0.25rem] text-[0.6875rem] text-ink-3"
+            title={
+              aiMode === "live"
+                ? "A model key is configured on the server — sends use the live model"
+                : aiMode === "demo"
+                  ? "No model key on the server — demo answers from this workspace only"
+                  : "Still checking whether a model key is configured"
+            }
+          >
             <ShieldCheck aria-hidden className="size-3" />
             {aiMode === "live" ? "live" : aiMode === "demo" ? "demo" : "—"}
           </span>
