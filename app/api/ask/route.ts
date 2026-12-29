@@ -143,7 +143,7 @@ ${context.notes?.length ? `\nPipeline notes:\n${context.notes.map((n) => `- ${n}
       // should not have to answer this month's questions from memory alone.
       // The reply says whether anything was searched, and the UI labels the
       // difference — searched is fresher, not verified.
-    const { text: raw, searched } = await withVisitor(credential, () => prose({
+    const { text: raw, searched, sources } = await withVisitor(credential, () => prose({
       system: SYSTEM,
       maxTokens: 2048,
       search: true,
@@ -157,7 +157,15 @@ ${context.notes?.length ? `\nPipeline notes:\n${context.notes.map((n) => `- ${n}
     }));
 
     const { text, basis } = splitBasis(raw);
-    return Response.json({ answer: text || "The model returned nothing. Ask again.", mode: "live", basis, searched: searched === true });
+    return Response.json({
+      answer: text || "The model returned nothing. Ask again.",
+      mode: "live",
+      basis,
+      searched: searched === true,
+      // The pages search actually returned, when it returned any — the
+      // thread renders them as citation chips under the answer.
+      ...(sources && sources.length > 0 ? { sources } : {}),
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (/rate|429|529|overloaded/i.test(message)) {

@@ -7,6 +7,7 @@ import AIPrompt, { type PromptModel } from "@/components/ai-prompt";
 import { THINKING, type Effort } from "@/lib/effort";
 import { guessIntent, type Intent } from "@/lib/intent";
 import type { MessageFile } from "@/lib/workspace";
+import { readFiles, type PendingAttachment } from "@/lib/read-files";
 
 /**
  * The composer: the Kokonut prompt box, wired to the page's send path.
@@ -48,38 +49,6 @@ const BOX_MODELS: PromptModel[] = [
   },
 ];
 
-/**
- * Reads uploaded files to text with the existing extractor. A file that does not
- * come back as text is left out, and the person is told which one.
- */
-async function readFiles(
-  files: File[],
-): Promise<{ texts: string[]; attached: MessageFile[] }> {
-  const texts: string[] = [];
-  const attached: MessageFile[] = [];
-  for (const file of files) {
-    let text: string | undefined;
-    let pages: number | null = null;
-    try {
-      const body = new FormData();
-      body.append("file", file);
-      const response = await fetch("/api/extract", { method: "POST", body });
-      const data = (await response.json()) as { text?: string; pages?: number | null };
-      text = data.text;
-      pages = typeof data.pages === "number" && data.pages > 0 ? data.pages : null;
-    } catch {
-      // Handled below with the rest of the failures.
-    }
-    if (text) {
-      texts.push(text);
-      attached.push({ name: file.name, size: file.size, pages });
-    } else {
-      toast.message(`Could not read ${file.name}, so it was not sent.`);
-    }
-  }
-  return { texts, attached };
-}
-
 export function Composer({
   onSend,
   busy,
@@ -92,6 +61,7 @@ export function Composer({
   draft,
   thinking,
   onThinking,
+  onAttachProgress,
 }: {
   /**
    * Hand the message over. The page asks `/api/intent` and dispatches to the
@@ -111,6 +81,11 @@ export function Composer({
   /** The level a plain send uses, the same value the spine shows. */
   thinking: Effort;
   onThinking: (effort: Effort) => void;
+  /**
+   * Attachment lifecycle, for the thread to draw while files are read:
+   * real upload share, then reading, then null when the send proceeds.
+   */
+  onAttachProgress?: (pending: PendingAttachment[] | null) => void;
 }) {
   const [text, setText] = useState("");
   const trimmed = text.trim();
@@ -138,7 +113,16 @@ export function Composer({
         }}
         busy={busy}
         onSubmit={async (value, _model, { effort, files }) => {
-          const read = files.length > 0 ? await readFiles(files) : { texts: [], attached: [] };
+          const read =
+            files.length > 0
+              ? await readFiles(files, (pending) =>
+                  onAttachProgress?.(pending.length > 0 ? pending : null)
+                )
+              : { texts: [], attached: [], failed: [] };
+          onAttachProgress?.(null);
+          for (const name of read.failed) {
+            toast.message(`Could not read ${name}, so it was not sent.`);
+          }
           const message = [value, ...read.texts].filter((part) => part.trim().length > 0).join("\n\n");
           const level = (effort && levelFromLabel(effort)) || thinking;
           await onSend(message, keep, level, read.attached.length > 0 ? read.attached : undefined);

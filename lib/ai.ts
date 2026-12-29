@@ -298,7 +298,13 @@ export async function prose(opts: {
   thinkingLevel?: string | null;
   /** Ask the provider to search the web before answering, where it can. */
   search?: boolean;
-}): Promise<{ text: string; model: string; searched?: boolean }> {
+}): Promise<{
+  text: string;
+  model: string;
+  searched?: boolean;
+  /** Pages the search actually returned, when the provider reports them. */
+  sources?: { url: string; title: string }[];
+}> {
   // Gemini folds the transcript into one user message; OpenAI search takes a
   // single input string. Both need this shape, so it is built once here.
   const transcript = opts.turns
@@ -315,7 +321,12 @@ export async function prose(opts: {
           temperature: 0.3,
           thinkingLevel: opts.thinkingLevel,
         });
-        return { text: grounded.text, model: grounded.model, searched: grounded.sources.length > 0 };
+        return {
+          text: grounded.text,
+          model: grounded.model,
+          searched: grounded.sources.length > 0,
+          sources: grounded.sources.length > 0 ? grounded.sources : undefined,
+        };
       } catch {
         // Grounding refused or unreachable: answer plainly, labelled plainly.
       }
@@ -338,7 +349,12 @@ export async function prose(opts: {
           user: transcript,
           maxTokens: opts.maxTokens ?? 1024,
         });
-        return { text: searched.text.trim(), model: searched.model, searched: searched.sources.length > 0 };
+        return {
+          text: searched.text.trim(),
+          model: searched.model,
+          searched: searched.sources.length > 0,
+          sources: searched.sources.length > 0 ? searched.sources : undefined,
+        };
       } catch {
         // Hosted search refused: the plain call below still answers.
       }
@@ -369,7 +385,13 @@ export async function prose(opts: {
       const searched = searchedResponse.content.some(
         (block) => block.type === "web_search_tool_result" || block.type === "server_tool_use"
       );
-      return { text: searchedText, model: MODEL(), searched };
+      const sources = anthropicSearchSources(searchedResponse.content);
+      return {
+        text: searchedText,
+        model: MODEL(),
+        searched,
+        sources: sources.length > 0 ? sources : undefined,
+      };
     } catch {
       // No web search on this key: fall through to the plain call.
     }
@@ -389,3 +411,27 @@ export async function prose(opts: {
 }
 
 export { GEMINI_MODELS, generate };
+
+/**
+ * The sources an Anthropic web-search reply actually returned, read off its
+ * tool-result blocks — never off what the model types into its prose.
+ * Deduplicated by URL, capped at eight: a chip list, not a bibliography.
+ */
+export function anthropicSearchSources(
+  content: readonly { type?: string; content?: unknown }[]
+): { url: string; title: string }[] {
+  const seen = new Set<string>();
+  const sources: { url: string; title: string }[] = [];
+  for (const block of content) {
+    if (block.type !== "web_search_tool_result" || !Array.isArray(block.content)) continue;
+    for (const item of block.content) {
+      if (typeof item !== "object" || item === null) continue;
+      const { type, url, title } = item as { type?: unknown; url?: unknown; title?: unknown };
+      if (type !== "web_search_result" || typeof url !== "string" || seen.has(url)) continue;
+      seen.add(url);
+      sources.push({ url, title: typeof title === "string" && title ? title : url });
+      if (sources.length >= 8) return sources;
+    }
+  }
+  return sources;
+}

@@ -3,6 +3,7 @@
 import { Fragment, type ReactNode } from "react";
 import { FlaskConical, Sparkles } from "lucide-react";
 import AIAttachment from "@/components/ai-attachment";
+import AICitations, { type AnswerPart } from "@/components/ai-citations";
 import { CollapsibleRow } from "@/components/CollapsibleRow";
 import { PassTrace } from "@/components/PassTrace";
 import { ReasoningPanel } from "@/components/ReasoningPanel";
@@ -86,9 +87,17 @@ export function Thread({
           <div key={message.id} className="flex flex-col gap-[0.625rem]">
             {message.kind === "answer" && (
               <div className="flex flex-col gap-[0.375rem]">
-                <p className="max-w-[46rem] whitespace-pre-wrap text-[0.9375rem] leading-[1.65] text-foreground">
-                  {message.text}
-                </p>
+                {message.sources && message.sources.length > 0 ? (
+                  <AICitations
+                    parts={sourcedParts(message.text, message.sources.map((s) => s.id))}
+                    sources={message.sources}
+                    className="max-w-none whitespace-pre-wrap"
+                  />
+                ) : (
+                  <p className="max-w-[46rem] whitespace-pre-wrap text-[0.9375rem] leading-[1.65] text-foreground">
+                    {message.text}
+                  </p>
+                )}
                 <p className="max-w-[46rem] text-[0.75rem] leading-[1.55] text-ink-3">
                   {message.basis === "general"
                     ? message.searched
@@ -224,4 +233,24 @@ function relativeTime(iso: string): string {
   const days = Math.round(hours / 24);
   if (days < 7) return `${days}d ago`;
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/**
+ * An answer's paragraphs as citation parts: the sources search actually
+ * returned back the whole answer, so they hang on its last paragraph —
+ * the chip's preview lists them all, and no span claims a backing the
+ * provider never gave it.
+ */
+function sourcedParts(text: string, sourceIds: string[]): AnswerPart[] {
+  const paragraphs = text.split(/\n{2,}/).filter((p) => p.trim().length > 0);
+  const parts: AnswerPart[] = [];
+  paragraphs.forEach((paragraph, i) => {
+    if (i > 0) parts.push({ text: "\n\n" });
+    parts.push(
+      i === paragraphs.length - 1
+        ? { text: paragraph, cite: sourceIds }
+        : { text: paragraph }
+    );
+  });
+  return parts.length > 0 ? parts : [{ text, cite: sourceIds }];
 }
