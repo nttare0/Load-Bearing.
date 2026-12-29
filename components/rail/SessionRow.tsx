@@ -55,8 +55,17 @@ export function SessionRow({
             </span>
           </span>
           <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 pl-3 text-[0.6875rem] text-ink-3">
-            <span>{messages === 0 ? "New chat" : `${messages} messages`}</span>
-            {reports > 0 && <span>· {reports} {reports === 1 ? "report" : "reports"}</span>}
+            {messages > 0 && (
+              <span>
+                {messages} {messages === 1 ? "message" : "messages"}
+              </span>
+            )}
+            {reports > 0 && (
+              <span>
+                {messages > 0 ? "· " : ""}
+                {reports} {reports === 1 ? "report" : "reports"}
+              </span>
+            )}
             {archived && <span className="rounded-sm border border-[var(--to-border)] px-1">Archived</span>}
             <time dateTime={workspace.updatedAt} suppressHydrationWarning>
               {formatUpdatedAt(workspace.updatedAt)}

@@ -436,7 +436,7 @@ export function SidePanel({
           >
             <GithubMark size={16} className="shrink-0" />
             <span className="flex-1">GitHub</span>
-            <span className="truncate text-xs text-[var(--to-ink-3)]">nttare0/Load-Bearing.</span>
+            <span className="truncate text-xs text-[var(--to-ink-3)]" title="nttare0/Load-Bearing.">nttare0/Load-Bearing.</span>
             <Dot on={pulls.status === "ok"} />
           </a>
           <a
@@ -447,7 +447,7 @@ export function SidePanel({
           >
             <VercelMark size={16} className="shrink-0" />
             <span className="flex-1">Vercel</span>
-            <span className="truncate text-xs text-[var(--to-ink-3)]">load-bearing</span>
+            <span className="truncate text-xs text-[var(--to-ink-3)]" title="load-bearing">load-bearing</span>
             <Dot on={health.status === "ok"} />
           </a>
         </section>
