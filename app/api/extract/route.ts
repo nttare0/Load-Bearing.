@@ -3,7 +3,7 @@ import { extractPdfText, extractDocxText, htmlToText, pdfPageCount } from "@/lib
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const MAX_BYTES = 400_000;
+const MAX_BYTES = 2_000_000;
 const MAX_CHARS = 24_000;
 
 export async function POST(request: Request) {
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
         return Response.json({ error: "No file in the request." }, { status: 400 });
       }
       if (file.size > MAX_BYTES) {
-        return Response.json({ error: "That file is too large for v1. Paste the key section instead." }, { status: 413 });
+        return Response.json({ error: "That file is over the 2 MB attachment limit. Paste the key section instead." }, { status: 413 });
       }
 
       const name = file.name.toLowerCase();

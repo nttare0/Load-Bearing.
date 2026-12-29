@@ -174,7 +174,7 @@ test("readFiles reports real upload share, then reading, then clears", async () 
 
   assert.deepEqual(result.texts, ["hello from the file"]);
   assert.deepEqual(result.attached, [{ name: "ok.pdf", size: 1, pages: 3 }]);
-  assert.deepEqual(result.failed, ["bad.pdf"]);
+  assert.deepEqual(result.failed, [{ name: "bad.pdf", reason: "no selectable text" }]);
 
   const firstFileStates = seen
     .map((snap) => snap.find((p) => p.name === "ok.pdf"))
