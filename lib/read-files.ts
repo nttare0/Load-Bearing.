@@ -36,8 +36,12 @@ export interface PendingAttachment {
 export interface ReadFilesResult {
   texts: string[];
   attached: MessageFile[];
-  /** Names of files that could not be read as text. */
-  failed: string[];
+  /**
+   * Files that could not be read as text, by name — with the extractor's
+   * own reason when it gave one ("too large", "no selectable text"), so
+   * the person is told what actually happened to their file.
+   */
+  failed: { name: string; reason?: string }[];
   /** The person stopped the send; texts collected so far are for nothing. */
   aborted: boolean;
 }
@@ -45,6 +49,7 @@ export interface ReadFilesResult {
 interface ExtractReply {
   text?: unknown;
   pages?: unknown;
+  error?: unknown;
   aborted?: boolean;
 }
 
@@ -81,8 +86,8 @@ function uploadOne(
         settle({});
       }
     };
-    xhr.onerror = () => settle({});
-    xhr.ontimeout = () => settle({});
+    xhr.onerror = () => settle({ error: "The upload never reached the server." });
+    xhr.ontimeout = () => settle({ error: "Reading it timed out." });
     xhr.onabort = () => settle({ aborted: true });
     signal?.addEventListener("abort", onAbort, { once: true });
     const body = new FormData();
@@ -98,7 +103,7 @@ export async function readFiles(
 ): Promise<ReadFilesResult> {
   const texts: string[] = [];
   const attached: MessageFile[] = [];
-  const failed: string[] = [];
+  const failed: ReadFilesResult["failed"] = [];
   let aborted = false;
   const queue = [...files];
   const pending: PendingAttachment[] = queue.map((file) => ({
@@ -148,7 +153,11 @@ export async function readFiles(
             typeof reply.pages === "number" && reply.pages > 0 ? reply.pages : null,
         });
       } else {
-        failed.push(file.name);
+        failed.push({
+          name: file.name,
+          reason:
+            typeof reply.error === "string" && reply.error ? reply.error : undefined,
+        });
       }
     }
   } finally {

@@ -126,8 +126,12 @@ export function Composer({
           // cards cleared above. Sending anyway would fire a message the
           // person just told the box to drop.
           if (read.aborted) return;
-          for (const name of read.failed) {
-            toast.message(`Could not read ${name}, so it was not sent.`);
+          for (const f of read.failed) {
+            toast.message(
+              f.reason
+                ? `Could not read ${f.name}. ${f.reason}`
+                : `Could not read ${f.name}, so it was not sent.`
+            );
           }
           const message = [value, ...read.texts].filter((part) => part.trim().length > 0).join("\n\n");
           const level = (effort && levelFromLabel(effort)) || thinking;

@@ -7,6 +7,11 @@ import { inflateRawSync, inflateSync } from "node:zlib";
  * Deliberately conservative. If the text cannot be read, say so rather than
  * handing the model a wall of mojibake — a bad extraction produces confident
  * nonsense, which is the one thing this tool must not do.
+ *
+ * PDF text comes in three wirings: literal strings `(text) Tj`, hex strings
+ * `<48656C6C6F> Tj`, and CID fonts whose bytes are glyph codes mapped to
+ * characters by a ToUnicode CMap stream. All three are understood here;
+ * bytes that map to nothing printable are left out rather than guessed at.
  */
 
 /**
@@ -31,27 +36,40 @@ export function pdfPageCount(buffer: Buffer): number | null {
   return leaves > 0 ? leaves : null;
 }
 
+/** Text-showing operators: `(text) Tj`, `<4869> Tj`, their `'`/`"` forms, `[(a)<62>] TJ`. */
+const TEXT_OPERAND =
+  /\((?:\\.|[^\\()])*\)\s*(?:Tj|'|")|<[0-9A-Fa-f\s]+>\s*(?:Tj|'|")|\[(?:[^\]]*)\]\s*TJ/g;
+
 export async function extractPdfText(buffer: Buffer): Promise<string> {
   const raw = buffer.toString("latin1");
   const pieces: string[] = [];
 
+  // Decoded streams, once: content streams carry the text, and ToUnicode
+  // CMap streams say how a CID font's codes map back to characters.
   // "stream" must be followed by CRLF or LF, and we read to the matching
-  // "endstream". Filters (ASCII85, Flate) are applied in the order the object
-  // dictionary declares them, which is how ReportLab-produced PDFs are written.
+  // "endstream". Filters (ASCII85, Flate) are applied in the order the
+  // object dictionary declares them, which is how ReportLab-produced PDFs
+  // are written.
+  const streams: string[] = [];
   const streamRegex = /stream\r?\n([\s\S]*?)endstream/g;
   let match: RegExpExecArray | null;
-
   while ((match = streamRegex.exec(raw)) !== null) {
     const content = decodeStream(match[1]);
-    if (!content) continue;
+    if (content) streams.push(content);
+  }
 
-    // Text-showing operators: (string) Tj and [(a)(b)] TJ
-    const textBits = content.match(/\((?:\\.|[^\\()])*\)\s*Tj|\[(?:[^\]]*)\]\s*TJ/g);
-    if (!textBits) continue;
+  const cmap = new Map<number, string>();
+  for (const stream of streams) {
+    if (stream.includes("begincmap")) parseToUnicodeCMap(stream, cmap);
+  }
+
+  for (const content of streams) {
+    const bits = content.match(TEXT_OPERAND);
+    if (!bits) continue;
 
     let chunk = "";
-    for (const bit of textBits) {
-      chunk += decodePdfStrings(bit);
+    for (const bit of bits) {
+      chunk += decodeTextChunk(bit, cmap);
       chunk += " ";
     }
     if (chunk.trim()) pieces.push(chunk.trim());
@@ -59,13 +77,148 @@ export async function extractPdfText(buffer: Buffer): Promise<string> {
 
   // Fall back to any uncompressed camera-ready text.
   if (pieces.length === 0) {
-    const textBits = raw.match(/\((?:\\.|[^\\()])*\)\s*Tj|\[(?:[^\]]*)\]\s*TJ/g);
-    if (textBits) {
-      for (const bit of textBits) pieces.push(decodePdfStrings(bit));
+    const bits = raw.match(TEXT_OPERAND);
+    if (bits) {
+      for (const bit of bits) pieces.push(decodeTextChunk(bit, cmap));
     }
   }
 
   return tidy(pieces.join("\n\n"));
+}
+
+/**
+ * One shown-text operand (`(a) Tj`, `<62> Tj`, `[(a) <62>] TJ`) as plain
+ * text: its literal and hex strings in order, each decoded as far as the
+ * evidence allows.
+ */
+function decodeTextChunk(chunk: string, cmap: Map<number, string>): string {
+  let out = "";
+  for (const m of chunk.matchAll(/\((?:\\.|[^\\()])*\)|<([0-9A-Fa-f\s]*)>/g)) {
+    out += m[0].startsWith("(")
+      ? decodeBytes(literalBytes(m[0]), cmap, true) ?? latin1(literalBytes(m[0]))
+      : decodeBytes(hexBytes(m[1] ?? ""), cmap, false) ?? "";
+  }
+  return out;
+}
+
+/**
+ * Bytes to text. With a CMap, codes that mostly map are decoded through it
+ * (unmapped codes are skipped, never guessed). Without one, plain printable
+ * bytes pass through when `allowLatin1` — literal strings have always been
+ * trusted that way; hex strings are only trusted when every byte is
+ * printable, so a binary blob that happens to sit near a Tj is left out.
+ */
+function decodeBytes(
+  bytes: number[],
+  cmap: Map<number, string>,
+  allowLatin1: boolean
+): string | null {
+  if (cmap.size > 0 && bytes.length >= 2) {
+    const twoByte = decodeCodes(bytes, 2, cmap);
+    if (twoByte !== null) return twoByte;
+    const oneByte = decodeCodes(bytes, 1, cmap);
+    if (oneByte !== null) return oneByte;
+  }
+  if (allowLatin1) return latin1(bytes);
+  return bytes.every((b) => b === 0x09 || b === 0x0a || b === 0x0d || (b >= 0x20 && b <= 0x7e))
+    ? latin1(bytes)
+    : null;
+}
+
+/** Decode fixed-width codes through the CMap; needs at least half to map. */
+function decodeCodes(
+  bytes: number[],
+  width: 1 | 2,
+  cmap: Map<number, string>
+): string | null {
+  if (width === 2 && bytes.length % 2 !== 0) return null;
+  let mapped = 0;
+  let out = "";
+  for (let i = 0; i + width <= bytes.length; i += width) {
+    let code = 0;
+    for (let j = 0; j < width; j++) code = code * 256 + bytes[i + j];
+    const ch = cmap.get(code);
+    if (ch !== undefined) {
+      mapped += 1;
+      out += ch;
+    }
+  }
+  const total = bytes.length / width;
+  return total > 0 && mapped / total >= 0.5 ? out : null;
+}
+
+function latin1(bytes: readonly number[]): string {
+  return bytes.map((b) => String.fromCharCode(b)).join("");
+}
+
+/** A literal string's bytes, escapes undone exactly as they always were. */
+function literalBytes(s: string): number[] {
+  const inner = s
+    .slice(1, -1)
+    .replace(/\\([nrtbf])/g, (_m, c: string) => {
+      const escapes: Record<string, string> = { n: "\n", r: "\r", t: "\t", b: "", f: "" };
+      return escapes[c] ?? "";
+    })
+    .replace(/\\([0-7]{1,3})/g, (_m, oct) => String.fromCharCode(parseInt(oct, 8)))
+    .replace(/\\(.)/g, "$1");
+  return [...inner].map((ch) => ch.charCodeAt(0) & 0xff);
+}
+
+function hexBytes(hex: string): number[] {
+  const clean = hex.replace(/[^0-9A-Fa-f]/g, "");
+  const even = clean.length % 2 === 0 ? clean : `${clean}0`;
+  const bytes: number[] = [];
+  for (let i = 0; i < even.length; i += 2) {
+    bytes.push(parseInt(even.slice(i, i + 2), 16));
+  }
+  return bytes;
+}
+
+/**
+ * A ToUnicode CMap (`beginbfchar` pairs and `beginbfrange` ranges) as
+ * code → character. Destinations are UTF-16BE hex; a sequential range
+ * increments the destination's last code unit, per the CMap spec.
+ */
+function parseToUnicodeCMap(text: string, into: Map<number, string>): void {
+  for (const block of text.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+    for (const pair of block[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
+      into.set(parseInt(pair[1], 16), String.fromCharCode(...utf16Units(pair[2])));
+    }
+  }
+  for (const block of text.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+    for (const line of block[1].split(/\r?\n/)) {
+      const array = line.match(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[([^\]]*)\]/);
+      if (array) {
+        const lo = parseInt(array[1], 16);
+        const dsts = [...array[3].matchAll(/<([0-9A-Fa-f]+)>/g)].map((m) => m[1]);
+        dsts.forEach((dst, i) => {
+          into.set(lo + i, String.fromCharCode(...utf16Units(dst)));
+        });
+        continue;
+      }
+      const seq = line.match(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/);
+      if (!seq) continue;
+      const lo = parseInt(seq[1], 16);
+      const hi = parseInt(seq[2], 16);
+      const base = utf16Units(seq[3]);
+      if (base.length === 0) continue;
+      for (let code = lo; code <= hi && code < lo + 65536; code++) {
+        const units = [...base];
+        units[units.length - 1] += code - lo;
+        into.set(code, String.fromCharCode(...units));
+      }
+    }
+  }
+}
+
+/** UTF-16BE hex to code units (`<00410042>` → [0x41, 0x42]). */
+function utf16Units(hex: string): number[] {
+  const bytes = hexBytes(hex);
+  const units: number[] = [];
+  for (let i = 0; i + 1 < bytes.length; i += 2) {
+    units.push(bytes[i] * 256 + bytes[i + 1]);
+  }
+  return units;
 }
 
 /** Undo whichever filters a stream uses. Returns "" if nothing readable. */
@@ -92,7 +245,9 @@ function decodeStream(body: string): string {
   // Some streams are stored with /FlateDecode but no zlib header — try the
   // raw body once more before giving up and treating it as plain text.
   const text = data.toString("latin1");
-  return /\((?:\\.|[^\\()])*\)\s*Tj|\[(?:[^\]]*)\]\s*TJ/.test(text) ? text : "";
+  return /\((?:\\.|[^\\()])*\)\s*(?:Tj|'|")|<[0-9A-Fa-f\s]+>\s*(?:Tj|'|")|\[(?:[^\]]*)\]\s*TJ/.test(text)
+    ? text
+    : "";
 }
 
 function ascii85Decode(input: string): Buffer | null {
@@ -134,22 +289,6 @@ function asciiHexDecode(input: string): Buffer | null {
   if (!clean.length) return null;
   const even = clean.length % 2 === 0 ? clean : `${clean}0`;
   return Buffer.from(even, "hex");
-}
-
-function decodePdfStrings(chunk: string): string {
-  const strings = chunk.match(/\((?:\\.|[^\\()])*\)/g) ?? [];
-  return strings
-    .map((s) =>
-      s
-        .slice(1, -1)
-        .replace(/\\([nrtbf])/g, (_m, c: string) => {
-          const escapes: Record<string, string> = { n: "\n", r: "\r", t: "\t", b: "", f: "" };
-          return escapes[c] ?? "";
-        })
-        .replace(/\\([0-7]{1,3})/g, (_m, oct) => String.fromCharCode(parseInt(oct, 8)))
-        .replace(/\\(.)/g, "$1")
-    )
-    .join("");
 }
 
 export async function extractDocxText(buffer: Buffer): Promise<string> {
