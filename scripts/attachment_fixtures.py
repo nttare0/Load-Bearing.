@@ -17,6 +17,11 @@ Usage:
         status/text/pages/error against the expectations below. Exits
         non-zero on the first mismatch class (all failures are reported).
 
+    python3 scripts/attachment_fixtures.py parity
+        Run the Python DOCX reader (scripts/extract_docx.py) over the
+        generated document parts and compare against the same expected
+        text the app's TypeScript reader is checked against.
+
 Standard library only. The LZW encoder follows the PDF rule with
 EarlyChange=1 — widen the code when the next assignable code no longer
 fits — validated against an independent decoder when this was written.
@@ -442,6 +447,50 @@ def check(base: str, fixture_dir: Path) -> int:
     return 1 if failures else 0
 
 
+def parity_check() -> int:
+    """scripts/extract_docx.py must agree with the TypeScript reader's output."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from extract_docx import extract_docx_text
+
+    failures = 0
+
+    def expect(name: str, data: bytes, expected: str) -> None:
+        nonlocal failures
+        got = extract_docx_text(data)
+        if got == expected:
+            print(f"ok   parity {name}")
+        else:
+            failures += 1
+            print(f"FAIL parity {name}: {got!r} != {expected!r}")
+
+    with tempfile.TemporaryDirectory(prefix="load-bearing-parity-") as td:
+        build_fixtures(Path(td))
+        expect(
+            "real.docx",
+            (Path(td) / "real.docx").read_bytes(),
+            "Hello from a real docx after tab & entity \u00a9\n\nSecond paragraph",
+        )
+
+    # Header/footer ordering, built here so the case needs no fixture file.
+    bio = io.BytesIO()
+    ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    with zipfile.ZipFile(bio, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(
+            "word/header1.xml",
+            f"<w:hdr {ns}><w:p><w:r><w:t>Header text</w:t></w:r></w:p></w:hdr>",
+        )
+        z.writestr(
+            "word/document.xml",
+            f"<w:document {ns}><w:body><w:p><w:r><w:t>Body text</w:t></w:r></w:p></w:body></w:document>",
+        )
+    expect("header-order.docx", bio.getvalue(), "Body text\n\nHeader text")
+
+    expect("not-a-docx", b"not a zip package", "")
+
+    print(f"\nparity: {failures} failure(s)")
+    return 1 if failures else 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -449,11 +498,16 @@ def main(argv=None) -> int:
     p_gen = sub.add_parser("generate", help="write the fixture files")
     p_gen.add_argument("outdir", nargs="?", default="fixtures")
 
+    sub.add_parser("parity", help="compare scripts/extract_docx.py against the expected texts")
+
     p_check = sub.add_parser("check", help="POST fixtures to a running app and compare")
     p_check.add_argument("fixture_dir", nargs="?")
     p_check.add_argument("--base", default="http://localhost:3000")
 
     args = parser.parse_args(argv)
+
+    if args.command == "parity":
+        return parity_check()
 
     if args.command == "generate":
         build_fixtures(Path(args.outdir))
