@@ -120,19 +120,39 @@ test("the ask route returns the sources search actually returned", async () => {
   ]);
 });
 
-/** A scripted XHR: reports 50% then 100% uploaded, then answers by file name. */
+/**
+ * A scripted XHR: reports 50% then 100% uploaded, then answers by file
+ * name. `hang.pdf` never answers, the way a stalled connection does not;
+ * `abort()` fires `onabort` and silences any queued answer, like the real
+ * thing. Every send is recorded so tests can prove nothing was sent.
+ */
 class FakeXHR {
+  static sent: string[] = [];
+  static aborts = 0;
+
   upload: {
     onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null;
   } = { onprogress: null };
   onload: (() => void) | null = null;
   onerror: (() => void) | null = null;
+  onabort: (() => void) | null = null;
+  ontimeout: (() => void) | null = null;
+  timeout = 0;
   responseText = "";
+  private dead = false;
 
   open(): void {}
+  abort(): void {
+    FakeXHR.aborts += 1;
+    this.dead = true;
+    this.onabort?.();
+  }
   send(body: FormData): void {
     const file = body.get("file") as File;
+    FakeXHR.sent.push(file.name);
+    if (file.name === "hang.pdf") return;
     queueMicrotask(() => {
+      if (this.dead) return;
       this.upload.onprogress?.({ lengthComputable: true, loaded: 50, total: 100 });
       this.upload.onprogress?.({ lengthComputable: true, loaded: 100, total: 100 });
       this.responseText =
@@ -168,4 +188,41 @@ test("readFiles reports real upload share, then reading, then clears", async () 
     "reading state once every byte is sent"
   );
   assert.deepEqual(seen[seen.length - 1], [], "pending clears when the read settles");
+});
+
+test("readFiles with an already-aborted signal sends nothing", async () => {
+  (globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest = FakeXHR;
+  FakeXHR.sent = [];
+  const seen: PendingAttachment[][] = [];
+  const result = await readFiles(
+    [new File(["x"], "ok.pdf")],
+    (pending) => seen.push(pending),
+    AbortSignal.abort()
+  );
+  assert.equal(result.aborted, true);
+  assert.deepEqual(result.texts, []);
+  assert.deepEqual(result.attached, []);
+  assert.deepEqual(result.failed, []);
+  assert.deepEqual(FakeXHR.sent, [], "no upload was started");
+  assert.deepEqual(seen[seen.length - 1], [], "pending clears");
+});
+
+test("stopping mid-upload cancels the XHR instead of sending afterwards", async () => {
+  (globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest = FakeXHR;
+  FakeXHR.sent = [];
+  FakeXHR.aborts = 0;
+  const seen: PendingAttachment[][] = [];
+  const controller = new AbortController();
+  const reading = readFiles(
+    [new File(["x"], "hang.pdf")],
+    (pending) => seen.push(pending),
+    controller.signal
+  );
+  controller.abort();
+  const result = await reading;
+  assert.equal(result.aborted, true);
+  assert.deepEqual(result.failed, [], "a stop is not an unreadable file");
+  assert.deepEqual(FakeXHR.sent, ["hang.pdf"]);
+  assert.equal(FakeXHR.aborts, 1, "the in-flight upload was cancelled");
+  assert.deepEqual(seen[seen.length - 1], [], "pending clears on stop");
 });

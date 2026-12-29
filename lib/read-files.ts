@@ -15,6 +15,13 @@ import type { MessageFile } from "@/lib/workspace";
  * Files are read one at a time, in the order they were attached, as they
  * always were. A file that does not come back as text is collected in
  * `failed` (by name) for the caller to report; it is never sent.
+ *
+ * Stopping is real too: an aborted `signal` cancels the in-flight upload
+ * (and any queued behind it) and reports `aborted`, so the caller can
+ * drop the send instead of firing it after the person changed their
+ * mind. An upload that never answers is timed out at sixty seconds —
+ * the extractor's own budget — and lands in `failed` like any other
+ * unreadable file, rather than spinning the card forever.
  */
 
 export interface PendingAttachment {
@@ -31,20 +38,37 @@ export interface ReadFilesResult {
   attached: MessageFile[];
   /** Names of files that could not be read as text. */
   failed: string[];
+  /** The person stopped the send; texts collected so far are for nothing. */
+  aborted: boolean;
 }
 
 interface ExtractReply {
   text?: unknown;
   pages?: unknown;
+  aborted?: boolean;
 }
+
+/** The extractor's own time budget; past it the file counts as unreadable. */
+const UPLOAD_TIMEOUT_MS = 60_000;
 
 function uploadOne(
   file: File,
-  onShare: (share: number) => void
+  onShare: (share: number) => void,
+  signal?: AbortSignal
 ): Promise<ExtractReply> {
   return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve({ aborted: true });
+      return;
+    }
     const xhr = new XMLHttpRequest();
+    const settle = (reply: ExtractReply) => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve(reply);
+    };
+    const onAbort = () => xhr.abort();
     xhr.open("POST", "/api/extract");
+    xhr.timeout = UPLOAD_TIMEOUT_MS;
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0) {
         onShare(event.loaded / event.total);
@@ -52,12 +76,15 @@ function uploadOne(
     };
     xhr.onload = () => {
       try {
-        resolve(JSON.parse(xhr.responseText) as ExtractReply);
+        settle(JSON.parse(xhr.responseText) as ExtractReply);
       } catch {
-        resolve({});
+        settle({});
       }
     };
-    xhr.onerror = () => resolve({});
+    xhr.onerror = () => settle({});
+    xhr.ontimeout = () => settle({});
+    xhr.onabort = () => settle({ aborted: true });
+    signal?.addEventListener("abort", onAbort, { once: true });
     const body = new FormData();
     body.append("file", file);
     xhr.send(body);
@@ -66,11 +93,13 @@ function uploadOne(
 
 export async function readFiles(
   files: File[],
-  onProgress?: (pending: PendingAttachment[]) => void
+  onProgress?: (pending: PendingAttachment[]) => void,
+  signal?: AbortSignal
 ): Promise<ReadFilesResult> {
   const texts: string[] = [];
   const attached: MessageFile[] = [];
   const failed: string[] = [];
+  let aborted = false;
   const queue = [...files];
   const pending: PendingAttachment[] = queue.map((file) => ({
     name: file.name,
@@ -82,19 +111,32 @@ export async function readFiles(
 
   try {
     while (queue.length > 0) {
+      if (signal?.aborted) {
+        aborted = true;
+        break;
+      }
       const file = queue[0];
       emit();
-      const reply = await uploadOne(file, (share) => {
-        pending[0] = {
-          ...pending[0],
-          share,
-          phase: share >= 1 ? "reading" : "uploading",
-        };
-        emit();
-      });
+      const reply = await uploadOne(
+        file,
+        (share) => {
+          pending[0] = {
+            ...pending[0],
+            share,
+            phase: share >= 1 ? "reading" : "uploading",
+          };
+          emit();
+        },
+        signal
+      );
       queue.shift();
       pending.shift();
       emit();
+
+      if (reply.aborted) {
+        aborted = true;
+        break;
+      }
 
       const text = typeof reply.text === "string" ? reply.text : undefined;
       if (text) {
@@ -112,5 +154,5 @@ export async function readFiles(
   } finally {
     onProgress?.([]);
   }
-  return { texts, attached, failed };
+  return { texts, attached, failed, aborted };
 }
