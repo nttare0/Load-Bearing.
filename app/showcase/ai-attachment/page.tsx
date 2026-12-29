@@ -3,6 +3,7 @@ import { AIAttachmentShowcase } from "@/components/ai-attachment-showcase";
 
 export const metadata: Metadata = {
   title: "AI Attachment — components",
+  alternates: { canonical: "/showcase/ai-attachment" },
   description:
     "The AIAttachment card from Kokonut UI, already in Load-Bearing's thread: a file uploads, reads page by page, and answers with page citations — demo, controlled, error, and thread states.",
 };

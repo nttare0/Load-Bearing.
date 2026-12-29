@@ -4,9 +4,22 @@ import { geminiKey, generate, generateStructured } from "@/lib/gemini";
 import { z } from "zod";
 import { storageMode } from "@/lib/store";
 import { mirofishEnabled } from "@/lib/mirofish";
+import { callerKey, limitHeaders, take } from "@/lib/ratelimit";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
+
+/** A health answer is a live reading, never a page to cache. */
+const NO_STORE = { "Cache-Control": "no-store" };
+
+/**
+ * `?check=` spends a real model call, so it is budgeted like the other
+ * money-spending routes (`lib/ratelimit`): twenty diagnostic runs per caller
+ * per hour is far beyond any manual use, and stops a loop from emptying the
+ * shared quota one token at a time. The plain reading below stays unlimited —
+ * it costs nothing and the app polls it.
+ */
+const HEALTH_CHECK_LIMIT = 20;
 
 /**
  * Reports capability only — never returns a key or any part of one.
@@ -25,42 +38,61 @@ export async function GET(request: Request) {
   const ai = describeProvider();
   const check = new URL(request.url).searchParams.get("check");
 
+  if (check) {
+    const verdict = take(`health-check:${callerKey(request)}`, { limit: HEALTH_CHECK_LIMIT });
+    if (!verdict.ok) {
+      return Response.json(
+        { ok: false, error: `Too many diagnostic checks — retry in ${verdict.retryAfter}s.` },
+        { status: 429, headers: { ...limitHeaders(verdict), ...NO_STORE } }
+      );
+    }
+  }
+
   // `check=schema` exercises the path the five passes actually use: a JSON
   // reply constrained to a Zod schema. A prose ping does not prove that works.
   if (check === "schema" && ai.provider === "gemini") {
-    return Response.json({
-      ok: true,
-      ...ai,
-      storage: await storageMode(),
-      check: await checkGeminiSchema(),
-      time: new Date().toISOString(),
-    });
+    return Response.json(
+      {
+        ok: true,
+        ...ai,
+        storage: await storageMode(),
+        check: await checkGeminiSchema(),
+        time: new Date().toISOString(),
+      },
+      { headers: NO_STORE }
+    );
   }
 
   if (check && ai.ai === "configured") {
-    return Response.json({
+    return Response.json(
+      {
+        ok: true,
+        ...ai,
+        storage: await storageMode(),
+        check:
+          ai.provider === "gemini"
+            ? await checkGemini()
+            : ai.provider === "openai" || ai.provider === "openai-compatible"
+              ? await checkOpenAI()
+              : { ran: false, note: "no live check for this provider" },
+        time: new Date().toISOString(),
+      },
+      { headers: NO_STORE }
+    );
+  }
+
+  return Response.json(
+    {
       ok: true,
       ...ai,
       storage: await storageMode(),
-      check:
-        ai.provider === "gemini"
-          ? await checkGemini()
-          : ai.provider === "openai" || ai.provider === "openai-compatible"
-            ? await checkOpenAI()
-            : { ran: false, note: "no live check for this provider" },
+      // Skills are named only when they are usable. A tab that always says
+      // "not enabled" is a dead end, so the UI hides what this reports as off.
+      skills: { mirofish: mirofishEnabled() },
       time: new Date().toISOString(),
-    });
-  }
-
-  return Response.json({
-    ok: true,
-    ...ai,
-    storage: await storageMode(),
-    // Skills are named only when they are usable. A tab that always says
-    // "not enabled" is a dead end, so the UI hides what this reports as off.
-    skills: { mirofish: mirofishEnabled() },
-    time: new Date().toISOString(),
-  });
+    },
+    { headers: NO_STORE }
+  );
 }
 
 async function checkGemini(): Promise<{
