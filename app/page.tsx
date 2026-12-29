@@ -28,7 +28,6 @@ import {
 } from "@/lib/byok";
 import { BeamToggle } from "@/components/BeamToggle";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
-import AIAttachment from "@/components/ai-attachment";
 import type { PendingAttachment } from "@/lib/read-files";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import type { Analysis } from "@/lib/schema";
@@ -111,7 +110,7 @@ export default function Home() {
   /** The session history and workspace panels collapse independently. */
   const [leftOpen, setLeftOpen] = useState(true);
   const [panelOpen, setPanelOpen] = useState(true);
-  /** Files mid-read at send time, drawn in the thread until their text lands. */
+  /** Files mid-read at send time, drawn above the composer until their text lands. */
   const [pendingFiles, setPendingFiles] = useState<PendingAttachment[] | null>(null);
   const [thinking, setThinking] = useState<Effort>(DEFAULT_EFFORT);
   /** The visitor's own model key, if they brought one. */
@@ -872,6 +871,7 @@ export default function Home() {
       thinking={thinking}
       onThinking={chooseThinking}
       onAttachProgress={setPendingFiles}
+      pendingFiles={pendingFiles}
     />
   );
 
@@ -1028,18 +1028,6 @@ export default function Home() {
             demo={mode === "demo"}
             onExample={(text) => setDraftPlan(text)}
           />
-          {pendingFiles && pendingFiles.length > 0 && (
-            <div className="mt-4 flex flex-col items-end gap-2" aria-label="Files being read">
-              {pendingFiles.map((f, i) => (
-                <AIAttachment
-                  key={`${f.name}-${i}`}
-                  file={{ name: f.name, size: f.size }}
-                  status={f.phase}
-                  uploaded={f.share}
-                />
-              ))}
-            </div>
-          )}
           <div ref={endRef} />
         </main>
       </div>
