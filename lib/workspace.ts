@@ -28,6 +28,15 @@ export type MessageFile = {
   pages: number | null;
 };
 
+/** A page a searched answer was drawn from, as the provider reported it. */
+export type MessageSource = {
+  /** Stable within the answer; the URL itself, deduplicated upstream. */
+  id: string;
+  title: string;
+  url: string;
+  site?: string;
+};
+
 /** One turn of research. The report a turn produced is referenced, not copied. */
 export type Message = {
   id: string;
@@ -50,6 +59,8 @@ export type Message = {
    * words it exactly that way.
    */
   searched?: boolean;
+  /** Pages the search behind a general answer actually returned, if reported. */
+  sources?: MessageSource[];
   /**
    * What each pass cost in wall clock, when the turn produced a report. Kept
    * with the turn so a slow run is visible after the fact, not only while it
@@ -359,6 +370,21 @@ function isMessageReasoning(value: unknown): value is MessageReasoning {
     (value.ms === undefined || isFiniteNumber(value.ms));
 }
 
+function isMessageSource(value: unknown): value is MessageSource {
+  return (
+    isObject(value) &&
+    typeof value.id === "string" &&
+    value.id.length > 0 &&
+    value.id.length <= 600 &&
+    typeof value.title === "string" &&
+    value.title.length <= 600 &&
+    typeof value.url === "string" &&
+    value.url.length > 0 &&
+    value.url.length <= 1200 &&
+    (value.site === undefined || typeof value.site === "string")
+  );
+}
+
 function isMessageFile(value: unknown): value is MessageFile {
   return isObject(value) &&
     typeof value.name === "string" &&
@@ -381,6 +407,7 @@ function isMessage(value: unknown): value is Message {
     (value.passes === undefined || isArrayOf(value.passes, isMessagePass)) &&
     (value.lookedAt === undefined || isMessageLookedAt(value.lookedAt)) &&
     (value.files === undefined || isArrayOf(value.files, isMessageFile)) &&
+    (value.sources === undefined || isArrayOf(value.sources, isMessageSource)) &&
     (value.reasoning === undefined || isArrayOf(value.reasoning, isMessageReasoning));
 }
 

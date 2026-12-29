@@ -28,6 +28,8 @@ import {
 } from "@/lib/byok";
 import { BeamToggle } from "@/components/BeamToggle";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
+import AIAttachment from "@/components/ai-attachment";
+import type { PendingAttachment } from "@/lib/read-files";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import type { Analysis } from "@/lib/schema";
 import {
@@ -109,6 +111,8 @@ export default function Home() {
   /** The session history and workspace panels collapse independently. */
   const [leftOpen, setLeftOpen] = useState(true);
   const [panelOpen, setPanelOpen] = useState(true);
+  /** Files mid-read at send time, drawn in the thread until their text lands. */
+  const [pendingFiles, setPendingFiles] = useState<PendingAttachment[] | null>(null);
   const [thinking, setThinking] = useState<Effort>(DEFAULT_EFFORT);
   /** The visitor's own model key, if they brought one. */
   const [llm, setLlm] = useState<LlmSettings>(EMPTY_SETTINGS);
@@ -472,6 +476,7 @@ export default function Home() {
           mode?: string;
           basis?: "workspace" | "general";
           searched?: boolean;
+          sources?: { url: string; title: string }[];
         };
         const tested = reports.reduce((n, a) => n + a.claims.filter((c) => c.outcome).length, 0);
         const claims = reports.reduce((n, a) => n + a.claims.length, 0);
@@ -482,6 +487,10 @@ export default function Home() {
           kind: data.answer ? "answer" : "error",
           basis: data.answer ? (data.basis ?? "general") : undefined,
           searched: data.answer && data.basis !== "workspace" ? data.searched === true : undefined,
+          sources:
+            data.answer && data.sources && data.sources.length > 0
+              ? data.sources.map((s) => ({ id: s.url, title: s.title || s.url, url: s.url }))
+              : undefined,
           text: data.answer ?? data.error ?? "Research failed.",
           at: new Date().toISOString(),
           lookedAt: reports.length ? { analyses: reports.length, claims, tested } : undefined,
@@ -862,6 +871,7 @@ export default function Home() {
       draft={draftPlan}
       thinking={thinking}
       onThinking={chooseThinking}
+      onAttachProgress={setPendingFiles}
     />
   );
 
@@ -1018,6 +1028,18 @@ export default function Home() {
             demo={mode === "demo"}
             onExample={(text) => setDraftPlan(text)}
           />
+          {pendingFiles && pendingFiles.length > 0 && (
+            <div className="mt-4 flex flex-col items-end gap-2" aria-label="Files being read">
+              {pendingFiles.map((f, i) => (
+                <AIAttachment
+                  key={`${f.name}-${i}`}
+                  file={{ name: f.name, size: f.size }}
+                  status={f.phase}
+                  uploaded={f.share}
+                />
+              ))}
+            </div>
+          )}
           <div ref={endRef} />
         </main>
       </div>
