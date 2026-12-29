@@ -87,7 +87,12 @@ const DEMO_ANSWER: AnswerPart[] = [
   ".",
 ];
 
-const mb = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} MB`;
+/** Human size: bytes and KB for small files (never a misleading "0.0 MB"). */
+const sizeLabel = (bytes: number) => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
 
 const DEMO_PROMPT = "What changed this quarter? Keep it short.";
 
@@ -361,14 +366,39 @@ function FileChip({
   const uploading = phase === "uploading";
   const sent = useTransform(
     progress,
-    (p) => `${mb(file.size * p)} of ${mb(file.size)}`
+    (p) => `${sizeLabel(file.size * p)} of ${sizeLabel(file.size)}`
   );
+  // The badge names the actual kind of file — a DOCX in the thread is not a PDF.
+  const ext = file.name.match(/\.([A-Za-z0-9]{1,5})$/)?.[1]?.toUpperCase();
+  const badge = (ext ?? "FILE").slice(0, 4);
+  const badgeTone = ext === "PDF" ? "pdf" : ext === "DOCX" ? "docx" : "file";
   return (
     <div className="flex w-60 max-w-[85%] items-center gap-2.5 rounded-2xl bg-white p-2 pr-3 ring-1 ring-black/[0.08] dark:bg-zinc-900 dark:ring-white/10">
-      <span className="relative flex h-10 w-8 shrink-0 items-end justify-center rounded-[6px] bg-red-50 pb-1 ring-1 ring-red-500/15 dark:bg-red-500/10">
-        <span className="absolute top-0 right-0 size-2 rounded-bl-[3px] bg-red-500/20" />
-        <span className="font-bold text-[7.5px] text-red-600 tracking-wide dark:text-red-400">
-          PDF
+      <span
+        className={cn(
+          "relative flex h-10 w-8 shrink-0 items-end justify-center rounded-[6px] pb-1 ring-1",
+          badgeTone === "pdf" && "bg-red-50 ring-red-500/15 dark:bg-red-500/10",
+          badgeTone === "docx" && "bg-blue-50 ring-blue-500/15 dark:bg-blue-500/10",
+          badgeTone === "file" && "bg-zinc-100 ring-zinc-500/15 dark:bg-zinc-500/10"
+        )}
+      >
+        <span
+          className={cn(
+            "absolute top-0 right-0 size-2 rounded-bl-[3px]",
+            badgeTone === "pdf" && "bg-red-500/20",
+            badgeTone === "docx" && "bg-blue-500/20",
+            badgeTone === "file" && "bg-zinc-500/20"
+          )}
+        />
+        <span
+          className={cn(
+            "font-bold text-[7.5px] tracking-wide",
+            badgeTone === "pdf" && "text-red-600 dark:text-red-400",
+            badgeTone === "docx" && "text-blue-600 dark:text-blue-400",
+            badgeTone === "file" && "text-zinc-600 dark:text-zinc-400"
+          )}
+        >
+          {badge}
         </span>
       </span>
       <span className="min-w-0 flex-1">
@@ -379,7 +409,7 @@ function FileChip({
           {uploading ? (
             <motion.span>{sent}</motion.span>
           ) : (
-            file.pages ? `${file.pages} pages · ${mb(file.size)}` : mb(file.size)
+            file.pages ? `${file.pages} pages · ${sizeLabel(file.size)}` : sizeLabel(file.size)
           )}
         </span>
       </span>
