@@ -10,7 +10,8 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "fixtures:py": "python3 scripts/attachment_fixtures.py check"
+    "fixtures:py": "python3 scripts/attachment_fixtures.py check",
+    "docx:py": "python3 scripts/extract_docx.py"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.7.0",
