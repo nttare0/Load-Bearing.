@@ -63,8 +63,8 @@ export function LegalPage({
       </div>
 
       <p className="mt-[1rem] text-[0.75rem] leading-[1.6] text-ink-3">
-        Questions about this page: contact the operator through the project&apos;s public GitHub
-        repository, github.com/nttare0/Load-Bearing.
+        Questions about this page: contact the operator at nttare0@gmail.com or through the
+        project&apos;s public GitHub repository, github.com/nttare0/Load-Bearing.
       </p>
 
       <SiteFooter className="mt-[0.5rem]" />

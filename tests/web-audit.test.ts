@@ -129,4 +129,8 @@ test("borders use the colour token, and the threaded top bar can open the mobile
   const topBar = sources.find((s) => s.file.endsWith(join("components", "TopBar.tsx")))?.text ?? "";
   assert.ok(topBar.includes("mobilePanelOpen"), "TopBar must drive the mobile drawer state");
   assert.ok(!topBar.includes("hidden items-center"), "TopBar panel toggle must not be hidden below xl");
+
+  const legal = sources.find((s) => s.file.endsWith(join("components", "LegalPage.tsx")))?.text ?? "";
+  assert.ok(legal.includes("nttare0@gmail.com"), "legal pages publish the operator contact");
+  assert.ok(!legal.includes("replace this line"), "legal pages carry no contact placeholder");
 });
