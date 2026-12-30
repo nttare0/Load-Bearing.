@@ -3,6 +3,7 @@ import { AICodeRunShowcase } from "@/components/ai-code-run-showcase";
 
 export const metadata: Metadata = {
   title: "AI Code Run — components",
+  alternates: { canonical: "/showcase/ai-code-run" },
   description:
     "The AICodeRun card from Kokonut UI, added to Load-Bearing: a code run that writes, runs, prints, charts, and answers — demo, controlled, and error states.",
 };

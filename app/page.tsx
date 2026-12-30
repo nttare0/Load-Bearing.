@@ -469,7 +469,11 @@ export default function Home() {
           }),
         });
 
-        const data = (await response.json()) as {
+        // A non-JSON error page (a proxy 502, a platform error) must not fall
+        // into the network catch below and call itself "could not reach":
+        // the server was reached, it just failed. Parse leniently, then let
+        // the status speak when the body has nothing to say.
+        const data = (await response.json().catch(() => ({}))) as {
           answer?: string;
           error?: string;
           mode?: string;
@@ -490,7 +494,12 @@ export default function Home() {
             data.answer && data.sources && data.sources.length > 0
               ? data.sources.map((s) => ({ id: s.url, title: s.title || s.url, url: s.url }))
               : undefined,
-          text: data.answer ?? data.error ?? "Research failed.",
+          text:
+            data.answer ??
+            data.error ??
+            (response.ok
+              ? "Research failed."
+              : `The server answered with an error (HTTP ${response.status}). Your reports are untouched.`),
           at: new Date().toISOString(),
           lookedAt: reports.length ? { analyses: reports.length, claims, tested } : undefined,
         });

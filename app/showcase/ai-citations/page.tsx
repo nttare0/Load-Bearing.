@@ -3,6 +3,7 @@ import { AICitationsShowcase } from "@/components/ai-citations-showcase";
 
 export const metadata: Metadata = {
   title: "AI Citations — components",
+  alternates: { canonical: "/showcase/ai-citations" },
   description:
     "The AICitations card from Kokonut UI, added to Load-Bearing: an answer whose claims carry source chips with hover previews and a numbered source list.",
 };

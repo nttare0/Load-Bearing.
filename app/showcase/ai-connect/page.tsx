@@ -3,6 +3,7 @@ import { AIConnectShowcase } from "@/components/ai-connect-showcase";
 
 export const metadata: Metadata = {
   title: "AI Connect — components",
+  alternates: { canonical: "/showcase/ai-connect" },
   description:
     "The AIConnect card from Kokonut UI, added to Load-Bearing: a tool call that stops, asks for access to another app, and picks back up once the person connects it.",
 };
