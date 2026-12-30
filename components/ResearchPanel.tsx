@@ -105,7 +105,7 @@ export function ResearchPanel({ claims }: { claims: Claim[] }) {
   const canRun = question.trim().length >= 10 && state.phase !== "running";
 
   return (
-    <section className="border-t border-[var(--to-line)] pt-8" aria-labelledby="research-heading">
+    <section className="border-t border-[var(--to-border)] pt-8" aria-labelledby="research-heading">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 id="research-heading" className="text-[0.9375rem] font-medium">
           Simulate a reaction
@@ -128,13 +128,13 @@ export function ResearchPanel({ claims }: { claims: Claim[] }) {
           }}
           placeholder="Will 400 subscribers sign up within six months?"
           aria-label="Simulation question"
-          className="min-w-0 flex-1 border border-[var(--to-line)] bg-transparent px-3 py-2 text-[0.875rem] outline-none placeholder:text-[var(--to-muted)] focus:border-[var(--to-ink)]"
+          className="min-w-0 flex-1 border border-[var(--to-border)] bg-transparent px-3 py-2 text-[0.875rem] outline-none placeholder:text-[var(--to-muted)] focus:border-[var(--to-ink)]"
         />
         <button
           type="button"
           onClick={() => void run()}
           disabled={!canRun}
-          className="shrink-0 border border-[var(--to-ink)] px-4 py-2 text-[0.8125rem] disabled:border-[var(--to-line)] disabled:text-[var(--to-muted)]"
+          className="shrink-0 border border-[var(--to-ink)] px-4 py-2 text-[0.8125rem] disabled:border-[var(--to-border)] disabled:text-[var(--to-muted)]"
         >
           {state.phase === "running" ? "Simulating…" : "Simulate"}
         </button>
@@ -160,7 +160,7 @@ export function ResearchPanel({ claims }: { claims: Claim[] }) {
             {state.rounds ? ` · ${state.rounds} rounds` : ""}
           </p>
 
-          <ul className="mt-3 divide-y divide-[var(--to-line)]">
+          <ul className="mt-3 divide-y divide-[var(--to-border)]">
             {state.predictions.map((prediction, index) => (
               <li key={index} className="py-3">
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">

@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import sitemap from "../app/sitemap";
 import manifest from "../app/manifest";
@@ -39,8 +41,8 @@ test("sitemap lastModified is a content date, not the moment of generation", () 
   const legalTime = legal?.lastModified instanceof Date ? legal.lastModified.getTime() : String(legal?.lastModified);
   const homeTime = home?.lastModified instanceof Date ? home.lastModified.getTime() : String(home?.lastModified);
 
-  // Matches the "updated 21 November 2026" printed on the legal pages.
-  assert.equal(legalTime, Date.UTC(2026, 10, 21));
+  // Matches the "updated 30 December 2026" printed on the legal pages.
+  assert.equal(legalTime, Date.UTC(2026, 11, 30));
   assert.equal(homeTime, Date.UTC(2026, 11, 29));
 });
 
@@ -98,3 +100,37 @@ test(
     assert.equal(plain.status, 200);
   }
 );
+
+/**
+ * From the panel screenshots: `--to-line` is a line-height token (1.5), so
+ * `border-[var(--to-line)]` silently fell back to `currentColor` and every
+ * card/button border rendered near-black instead of the intended hairline.
+ * And the threaded TopBar hid its panel toggle below `xl`, stranding mobile
+ * users out of the drawer once a chat had messages.
+ */
+test("borders use the colour token, and the threaded top bar can open the mobile panel", () => {
+  const root = new URL("..", import.meta.url).pathname;
+  const sources: { file: string; text: string }[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (/\.tsx$/.test(entry.name)) sources.push({ file: path, text: readFileSync(path, "utf8") });
+    }
+  };
+  walk(join(root, "components"));
+  walk(join(root, "app"));
+
+  for (const { file, text } of sources) {
+    assert.ok(!text.includes("border-[var(--to-line)]"), `${file} borders with the line-height token`);
+    assert.ok(!text.includes("$rounded-full"), `${file} has the mangled rounded-full class`);
+  }
+
+  const topBar = sources.find((s) => s.file.endsWith(join("components", "TopBar.tsx")))?.text ?? "";
+  assert.ok(topBar.includes("mobilePanelOpen"), "TopBar must drive the mobile drawer state");
+  assert.ok(!topBar.includes("hidden items-center"), "TopBar panel toggle must not be hidden below xl");
+
+  const legal = sources.find((s) => s.file.endsWith(join("components", "LegalPage.tsx")))?.text ?? "";
+  assert.ok(legal.includes("nttare0@gmail.com"), "legal pages publish the operator contact");
+  assert.ok(!legal.includes("replace this line"), "legal pages carry no contact placeholder");
+});
