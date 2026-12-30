@@ -81,7 +81,7 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 function Snippet({ children }: { children: string }) {
   return (
-    <pre className="overflow-x-auto rounded-[var(--to-radius-sm)] border border-[var(--to-line)] bg-[var(--to-surface)] p-3 font-mono text-[11.5px] leading-[1.6] text-[var(--to-ink-2)]">
+    <pre className="overflow-x-auto rounded-[var(--to-radius-sm)] border border-[var(--to-border)] bg-[var(--to-surface)] p-3 font-mono text-[11.5px] leading-[1.6] text-[var(--to-ink-2)]">
       {children}
     </pre>
   );
@@ -110,7 +110,7 @@ const pill = (active: boolean) =>
     "rounded-full border px-3 py-1 text-[12.5px] transition-colors",
     active
       ? "border-[var(--to-accent)] bg-[var(--to-accent-soft)] text-[var(--to-ink)]"
-      : "border-[var(--to-line)] text-[var(--to-ink-2)] hover:text-[var(--to-ink)]"
+      : "border-[var(--to-border)] text-[var(--to-ink-2)] hover:text-[var(--to-ink)]"
   );
 
 export function AIConnectShowcase() {

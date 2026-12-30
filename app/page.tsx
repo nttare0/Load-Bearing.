@@ -941,6 +941,7 @@ export default function Home() {
             chatsOpen={chats.isOpen}
             onToggleChats={chats.toggle}
             panelOpen={panelOpen}
+            mobilePanelOpen={mobilePanelOpen}
             onTogglePanel={togglePanel}
             onRename={rename}
             onSelect={select}
@@ -965,7 +966,7 @@ export default function Home() {
                 aria-label={panelOpen || mobilePanelOpen ? "Hide the side panel" : "Show the side panel"}
                 aria-expanded={panelOpen || mobilePanelOpen}
                 title={panelOpen || mobilePanelOpen ? "Hide side panel" : "Show side panel"}
-                className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--to-line)] px-2.5 py-1 text-xs font-medium shadow-sm transition-colors ${panelOpen || mobilePanelOpen ? "bg-[var(--to-accent-soft)] text-[var(--to-ink)]" : "bg-[var(--to-surface)] text-[var(--to-ink-2)] hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"}`}
+                className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--to-border)] px-2.5 py-1 text-xs font-medium shadow-sm transition-colors ${panelOpen || mobilePanelOpen ? "bg-[var(--to-accent-soft)] text-[var(--to-ink)]" : "bg-[var(--to-surface)] text-[var(--to-ink-2)] hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"}`}
               >
                 {panelOpen || mobilePanelOpen ? <PanelRightClose size={14} aria-hidden /> : <PanelRightOpen size={14} aria-hidden />}
                 Panel
@@ -1082,7 +1083,11 @@ export default function Home() {
           licence asks for a visible credit wherever its components ship. One
           fixed line does all three, out of the way of the composer. */}
       {/* Clears the mobile bar, which is 3rem plus the safe-area inset. */}
-      <div className="pointer-events-none fixed bottom-[calc(3.25rem+env(safe-area-inset-bottom))] right-[0.5rem] z-10 md:bottom-[0.25rem]">
+      <div
+        className={`pointer-events-none fixed bottom-[calc(3.25rem+env(safe-area-inset-bottom))] right-[0.5rem] z-10 md:bottom-[0.25rem] ${
+          panelOpen ? "xl:right-[16.25rem]" : ""
+        }`}
+      >
         <SiteFooter className="pointer-events-auto" />
       </div>
           </>

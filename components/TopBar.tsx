@@ -6,8 +6,11 @@ import { Button } from "@/components/ui/button";
 
 /**
  * The threaded view's top line: which workspace you are in on the left, and the
- * rail and panel toggles on the right. The panel exists only on wide
- * screens, so its toggle does too.
+ * rail and panel toggles on the right. Below `xl` the panel toggle is
+ * icon-only and drives the mobile drawer; on wide screens it is the labeled
+ * pill that shows and hides the sticky column. (An earlier version hid the
+ * toggle below `xl` entirely, which left threaded chats on a phone with no
+ * way back into the panel once it was closed.)
  *
  * It is a bar only when there is a thread to host. An empty workspace keeps the
  * bare canvas the reference uses for a new conversation, where the only control
@@ -20,6 +23,7 @@ export function TopBar({
   chatsOpen,
   onToggleChats,
   panelOpen,
+  mobilePanelOpen,
   onTogglePanel,
   onRename,
   onSelect,
@@ -32,6 +36,8 @@ export function TopBar({
   chatsOpen: boolean;
   onToggleChats: () => void;
   panelOpen: boolean;
+  /** Below `xl`: whether the drawer is open (the desktop column uses `panelOpen`). */
+  mobilePanelOpen: boolean;
   onTogglePanel: () => void;
   onRename: (name: string) => void;
   onSelect: (id: string) => void;
@@ -64,13 +70,13 @@ export function TopBar({
         <button
           type="button"
           onClick={onTogglePanel}
-          aria-label={panelOpen ? "Hide the side panel" : "Show the side panel"}
-          aria-expanded={panelOpen}
-          title={panelOpen ? "Hide side panel" : "Show side panel"}
-          className={`hidden items-center gap-1.5 xl:inline-flex $rounded-full border border-[var(--to-line)] px-2.5 py-1 text-xs font-medium shadow-sm transition-colors ${panelOpen ? "bg-[var(--to-accent-soft)] text-[var(--to-ink)]" : "bg-[var(--to-surface)] text-[var(--to-ink-2)] hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"}`}
+          aria-label={panelOpen || mobilePanelOpen ? "Hide the side panel" : "Show the side panel"}
+          aria-expanded={panelOpen || mobilePanelOpen}
+          title={panelOpen || mobilePanelOpen ? "Hide side panel" : "Show side panel"}
+          className={`inline-flex size-8 items-center justify-center gap-1.5 rounded-full border border-[var(--to-border)] shadow-sm transition-colors xl:size-auto xl:px-2.5 xl:py-1 xl:text-xs xl:font-medium ${panelOpen || mobilePanelOpen ? "bg-[var(--to-accent-soft)] text-[var(--to-ink)]" : "bg-[var(--to-surface)] text-[var(--to-ink-2)] hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"}`}
         >
-          {panelOpen ? <PanelRightClose size={14} aria-hidden /> : <PanelRightOpen size={14} aria-hidden />}
-          Panel
+          {panelOpen || mobilePanelOpen ? <PanelRightClose size={14} aria-hidden /> : <PanelRightOpen size={14} aria-hidden />}
+          <span className="hidden xl:inline">Panel</span>
         </button>
       </div>
     </div>

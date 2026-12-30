@@ -107,7 +107,7 @@ function ControlledUpload() {
       <button
         type="button"
         onClick={restart}
-        className="mt-4 rounded-full border border-[var(--to-line)] bg-[var(--to-surface)] px-3 py-1 text-xs font-medium text-[var(--to-ink-2)] shadow-sm transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
+        className="mt-4 rounded-full border border-[var(--to-border)] bg-[var(--to-surface)] px-3 py-1 text-xs font-medium text-[var(--to-ink-2)] shadow-sm transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
       >
         Run it again
       </button>
@@ -117,7 +117,7 @@ function ControlledUpload() {
 
 function Snippet({ children }: { children: string }) {
   return (
-    <pre className="overflow-x-auto rounded-[var(--to-radius-sm)] border border-[var(--to-line)] bg-[var(--to-surface)] p-3 font-mono text-[11.5px] leading-[1.6] text-[var(--to-ink-2)]">
+    <pre className="overflow-x-auto rounded-[var(--to-radius-sm)] border border-[var(--to-border)] bg-[var(--to-surface)] p-3 font-mono text-[11.5px] leading-[1.6] text-[var(--to-ink-2)]">
       {children}
     </pre>
   );

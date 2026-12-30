@@ -17,6 +17,7 @@ import {
   PanelRightClose,
   Plus,
   RefreshCw,
+  X,
 } from "lucide-react";
 import { markFor } from "@/components/icons/marks";
 import {
@@ -204,7 +205,7 @@ export function SidePanel({
   const workspaceEmpty = messages === 0 && reports === 0;
 
   const cardClass =
-    "rounded-[var(--to-radius)] border border-[var(--to-line)] bg-[var(--to-surface)] p-1.5";
+    "rounded-[var(--to-radius)] border border-[var(--to-border)] bg-[var(--to-surface)] p-1.5";
 
   return (
     <>
@@ -213,24 +214,43 @@ export function SidePanel({
           type="button"
           aria-label="Close the side panel"
           onClick={onCloseMobile}
-          className="fixed inset-0 z-30 bg-black/30 xl:hidden"
+          className="fixed inset-0 z-30 cursor-pointer bg-black/40 backdrop-blur-[1px] xl:hidden"
         />
       )}
       <aside
         aria-label="Repository and deployment"
-        className={`fixed inset-y-0 right-0 z-40 w-[min(85vw,20rem)] overflow-y-auto bg-[var(--to-bg)] px-2.5 pt-[3.75rem] pb-2.5 shadow-xl transition-transform duration-300 motion-reduce:transition-none xl:sticky xl:top-0 xl:h-dvh xl:w-[15.5rem] xl:shrink-0 xl:bg-transparent xl:shadow-none xl:transition-none ${
+        className={`fixed inset-y-0 right-0 z-40 w-[min(88vw,22rem)] overflow-y-auto overscroll-contain border-l border-[var(--to-border)] bg-[var(--to-bg)] px-3 pt-4 pb-4 shadow-2xl transition-transform duration-300 motion-reduce:transition-none xl:sticky xl:top-0 xl:h-dvh xl:w-[15.5rem] xl:shrink-0 xl:border-l-0 xl:bg-transparent xl:px-2.5 xl:pt-[3.75rem] xl:pb-2.5 xl:shadow-none xl:transition-none ${
           mobileOpen ? "translate-x-0" : "invisible translate-x-full"
         } xl:visible xl:translate-x-0`}
       >
       <div className="flex flex-col gap-2.5">
+        {/* Mobile drawer header: the desktop column's top offset exists to
+            clear the fixed workspace header; the drawer overlays it, so it
+            carries its own title instead of inheriting that empty gap. */}
+        {onCloseMobile && (
+          <div className="flex items-center justify-between gap-3 px-1 pt-1 pb-2.5 xl:hidden">
+            <div className="min-w-0">
+              <h2 className="text-[0.9375rem] font-medium text-[var(--to-ink)]">Panel</h2>
+              <p className="truncate text-xs text-[var(--to-ink-3)]">Pull requests, checks, this workspace</p>
+            </div>
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              aria-label="Close the side panel"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--to-border)] bg-[var(--to-surface)] px-2.5 py-[5px] text-xs font-medium text-[var(--to-ink-2)] shadow-sm transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
+            >
+              <X size={13} aria-hidden /> Close
+            </button>
+          </div>
+        )}
         {onHide && (
-          <div className="flex justify-end">
+          <div className="hidden justify-end xl:flex">
             <button
               type="button"
               onClick={() => (mobileOpen ? onCloseMobile?.() : onHide())}
               aria-label={mobileOpen ? "Close the side panel" : "Hide the side panel"}
               title={mobileOpen ? "Close panel" : "Hide panel"}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--to-line)] bg-[var(--to-surface)] px-2 py-[3px] text-xs font-medium text-[var(--to-ink-2)] shadow-sm transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--to-border)] bg-[var(--to-surface)] px-2 py-[3px] text-xs font-medium text-[var(--to-ink-2)] shadow-sm transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
             >
               <PanelRightClose size={13} aria-hidden />
               {mobileOpen ? "Close" : "Hide"}
@@ -271,18 +291,20 @@ export function SidePanel({
                   type="button"
                   aria-expanded={changesOpen}
                   onClick={() => setChangesOpen((open) => !open)}
-                  className="flex min-w-0 flex-1 items-center gap-2 rounded-[var(--to-radius-sm)] px-2 py-2 text-left text-[0.8125rem] text-[var(--to-ink)] transition-colors hover:bg-[var(--to-surface-2)]"
+                  className="flex min-w-0 flex-1 flex-col gap-[2px] rounded-[var(--to-radius-sm)] px-2 py-2 text-left text-[0.8125rem] text-[var(--to-ink)] transition-colors hover:bg-[var(--to-surface-2)]"
                 >
-                  <FileDiff size={16} className="shrink-0 text-[var(--to-ink-3)]" aria-hidden />
-                  <span className="flex-1 truncate">View all changes</span>
+                  <span className="flex w-full items-center gap-2">
+                    <FileDiff size={16} className="shrink-0 text-[var(--to-ink-3)]" aria-hidden />
+                    <span className="min-w-0 flex-1 truncate">View all changes</span>
+                    <ChevronRight
+                      size={16}
+                      aria-hidden
+                      className={`shrink-0 text-[var(--to-ink-3)] transition-transform ${changesOpen ? "rotate-90" : ""}`}
+                    />
+                  </span>
                   {countsLine && (
-                    <span className="shrink-0 text-xs text-[var(--to-ink-3)]">{countsLine}</span>
+                    <span className="pl-6 text-[11px] leading-tight text-[var(--to-ink-3)]">{countsLine}</span>
                   )}
-                  <ChevronRight
-                    size={16}
-                    aria-hidden
-                    className={`shrink-0 text-[var(--to-ink-3)] transition-transform ${changesOpen ? "rotate-90" : ""}`}
-                  />
                 </button>
                 <button
                   type="button"
@@ -296,7 +318,7 @@ export function SidePanel({
               </div>
 
               {changesOpen && (
-                <div className="border-t border-[var(--to-line)] pt-1">
+                <div className="border-t border-[var(--to-border)] pt-1">
                   {pulls.status === "loading" && (
                     <p className="px-2 py-3 text-xs text-[var(--to-ink-3)]">
                       Loading pull requests…
@@ -328,17 +350,19 @@ export function SidePanel({
                         href={pr.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex items-center gap-2 rounded-[var(--to-radius-sm)] px-2 py-[0.375rem] text-xs transition-colors hover:bg-[var(--to-surface-2)]"
+                        className="flex items-start gap-2 rounded-[var(--to-radius-sm)] px-2 py-[0.375rem] text-xs transition-colors hover:bg-[var(--to-surface-2)]"
                         title={pr.title}
                       >
-                        <PullIcon state={pr.state} />
+                        <span className="pt-px">
+                          <PullIcon state={pr.state} />
+                        </span>
                         <span className="shrink-0 font-medium text-[var(--to-ink)]">
                           PR #{pr.number}
                         </span>
-                        <span className="min-w-0 flex-1 truncate text-[var(--to-ink-3)]">
+                        <span className="min-w-0 flex-1 leading-snug text-[var(--to-ink-3)] line-clamp-2">
                           {pr.title}
                         </span>
-                        <span className="shrink-0 text-xs text-[var(--to-ink-3)]">
+                        <span className="shrink-0 pt-px text-xs text-[var(--to-ink-3)]">
                           {relativeTime(pr.updatedAt)}
                         </span>
                       </a>
@@ -347,7 +371,7 @@ export function SidePanel({
                     href={`${GITHUB_REPO_URL}/pulls`}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-1 flex items-center gap-1.5 border-t border-[var(--to-line)] px-2 pt-2 pb-1 text-xs text-[var(--to-ink-2)] transition-colors hover:text-[var(--to-ink)]"
+                    className="mt-1 flex items-center gap-1.5 border-t border-[var(--to-border)] px-2 pt-2 pb-1 text-xs text-[var(--to-ink-2)] transition-colors hover:text-[var(--to-ink)]"
                   >
                     All pull requests on GitHub
                     <ExternalLink size={12} aria-hidden />
@@ -397,7 +421,7 @@ export function SidePanel({
                     value={health.value.skills?.mirofish ? "enabled" : "not enabled"}
                     on={Boolean(health.value.skills?.mirofish)}
                   />
-                  <div className="mt-1 flex items-center justify-between border-t border-[var(--to-line)] px-3 pt-2 pb-1">
+                  <div className="mt-1 flex items-center justify-between border-t border-[var(--to-border)] px-3 pt-2 pb-1">
                     <span className="text-xs text-[var(--to-ink-3)]">
                       {health.value.time
                         ? `Checked ${new Date(health.value.time).toLocaleTimeString([], {
@@ -419,7 +443,7 @@ export function SidePanel({
                 </>
               )}
 
-              <div className="mt-1 border-t border-[var(--to-line)] pt-1">
+              <div className="mt-1 border-t border-[var(--to-border)] pt-1">
                 <Link
                   href="/settings"
                   className="flex items-center gap-2.5 rounded-[var(--to-radius-sm)] px-2.5 py-1.5 text-xs text-[var(--to-ink-2)] transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
@@ -474,7 +498,7 @@ export function SidePanel({
           >
             <GithubMark size={16} className="shrink-0" />
             <span className="flex-1">GitHub</span>
-            <span className="truncate text-xs text-[var(--to-ink-3)]" title="nttare0/Load-Bearing.">nttare0/Load-Bearing.</span>
+            <span className="min-w-0 truncate text-xs text-[var(--to-ink-3)]" title="nttare0/Load-Bearing.">nttare0/Load-Bearing.</span>
             <Dot on={pulls.status === "ok"} />
           </a>
           <a

@@ -194,7 +194,7 @@ function LiveRun() {
         rows={5}
         spellCheck={false}
         onChange={(event) => setCodeText(event.target.value)}
-        className="w-full rounded-[var(--to-radius-sm)] border border-[var(--to-line)] bg-[var(--to-surface)] p-3 font-mono text-[12.5px] leading-[1.6] text-[var(--to-ink)] outline-none focus:border-[var(--to-accent)]"
+        className="w-full rounded-[var(--to-radius-sm)] border border-[var(--to-border)] bg-[var(--to-surface)] p-3 font-mono text-[12.5px] leading-[1.6] text-[var(--to-ink)] outline-none focus:border-[var(--to-accent)]"
       />
       <button
         type="button"
@@ -224,7 +224,7 @@ function LiveRun() {
 
 function Snippet({ children }: { children: string }) {
   return (
-    <pre className="overflow-x-auto rounded-[var(--to-radius-sm)] border border-[var(--to-line)] bg-[var(--to-surface)] p-3 font-mono text-[11.5px] leading-[1.6] text-[var(--to-ink-2)]">
+    <pre className="overflow-x-auto rounded-[var(--to-radius-sm)] border border-[var(--to-border)] bg-[var(--to-surface)] p-3 font-mono text-[11.5px] leading-[1.6] text-[var(--to-ink-2)]">
       {children}
     </pre>
   );
