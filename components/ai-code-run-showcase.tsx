@@ -6,7 +6,9 @@
  * Three live cards, three ways in: no props (the component plays its own
  * demo), controlled props (your run drives status, the streamed code, the
  * active line, and only then stdout, bars, and the answer), and the error
- * state pinned to the line that failed.
+ * state pinned to the line that failed. A fourth card is not a demo at all:
+ * it posts to `/api/run` and draws whatever the deployment's interpreter
+ * actually did.
  */
 
 import { useEffect, useState } from "react";
@@ -40,6 +42,21 @@ const SNIPPET_ERROR = `// A failed run keeps its marker on the line that failed,
   status="error"
   activeLine={2}
   stdout="FileNotFoundError: 'signups.csv' not found"
+/>`;
+
+const SNIPPET_LIVE = `// The deployment runs it: POST the code, draw what comes back.
+const res = await fetch("/api/run", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ code }),
+});
+const data = await res.json();
+<AICodeRun
+  filename="live.py"
+  status={data.ok ? "done" : "error"}
+  code={code}
+  stdout={data.stdout || data.error}
+  duration={data.ms / 1000}
 />`;
 
 const SCRIPT = [
@@ -114,6 +131,97 @@ function ControlledRun() {
   );
 }
 
+/**
+ * The live card: your code, the deployment's interpreter, nothing in between.
+ *
+ * Run posts to `/api/run`; the card then draws status/stdout/duration from
+ * the response verbatim. Where execution is off (production without
+ * `ALLOW_CODE_RUN=1`) or Python is absent, the response says so and the card
+ * lands in its error state with that sentence — the failure is the output,
+ * never a simulated run.
+ */
+function LiveRun() {
+  const [codeText, setCodeText] = useState('print("hello from the runner")\nprint(2 + 3)');
+  const [ranCode, setRanCode] = useState("");
+  const [status, setStatus] = useState<CodeRunStatus | null>(null);
+  const [stdout, setStdout] = useState<string | undefined>(undefined);
+  const [duration, setDuration] = useState<number | undefined>(undefined);
+
+  const run = async () => {
+    setRanCode(codeText);
+    setStatus("running");
+    setStdout(undefined);
+    setDuration(undefined);
+    try {
+      const res = await fetch("/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: codeText }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        stdout?: string;
+        stderr?: string;
+        error?: string;
+        ms?: number;
+      };
+      if (!res.ok || !data.ok) {
+        const detail = [data.stdout, data.stderr]
+          .filter(Boolean)
+          .join("\n")
+          .trim();
+        setStdout(detail || data.error || `The runner answered HTTP ${res.status}.`);
+        setStatus("error");
+        return;
+      }
+      setStdout(data.stdout?.trim() ? data.stdout.trimEnd() : "(no output)");
+      if (typeof data.ms === "number") setDuration(data.ms / 1000);
+      setStatus("done");
+    } catch {
+      setStdout("Could not reach /api/run.");
+      setStatus("error");
+    }
+  };
+
+  return (
+    <div>
+      <label htmlFor="code-run-live" className="sr-only">
+        Python to run on this deployment
+      </label>
+      <textarea
+        id="code-run-live"
+        value={codeText}
+        rows={5}
+        spellCheck={false}
+        onChange={(event) => setCodeText(event.target.value)}
+        className="w-full rounded-[var(--to-radius-sm)] border border-[var(--to-line)] bg-[var(--to-surface)] p-3 font-mono text-[12.5px] leading-[1.6] text-[var(--to-ink)] outline-none focus:border-[var(--to-accent)]"
+      />
+      <button
+        type="button"
+        onClick={() => void run()}
+        disabled={status === "running"}
+        className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[var(--to-accent)] px-3.5 py-1.5 text-xs font-medium text-[var(--to-on-accent)] transition-opacity disabled:opacity-50"
+      >
+        {status === "running" ? "Running…" : "Run it"}
+      </button>
+      {status && (
+        <div className="mt-4">
+          <AICodeRun
+            prompt="Run this in the deployment's interpreter."
+            message="Sending it to /api/run — what comes back is the whole result."
+            filename="live.py"
+            status={status}
+            code={ranCode}
+            stdout={stdout}
+            duration={duration}
+            onRunAgain={() => void run()}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Snippet({ children }: { children: string }) {
   return (
     <pre className="overflow-x-auto rounded-[var(--to-radius-sm)] border border-[var(--to-line)] bg-[var(--to-surface)] p-3 font-mono text-[11.5px] leading-[1.6] text-[var(--to-ink-2)]">
@@ -182,6 +290,16 @@ export function AICodeRunShowcase() {
         />
         <div className="mt-4">
           <Snippet>{SNIPPET_ERROR}</Snippet>
+        </div>
+      </Section>
+
+      <Section
+        title="4 · Live — the deployment runs it"
+        intro="This one is not a demo. Run posts to /api/run, which executes the snippet in a real Python interpreter with the deployment's secrets stripped from its environment, a five-second limit, and capped output — then the card draws exactly what came back, stdout or traceback. Production deployments keep execution off unless ALLOW_CODE_RUN=1 is set, because a public runner is remote code execution by design; where it is off, the card shows that answer instead of pretending."
+      >
+        <LiveRun />
+        <div className="mt-4">
+          <Snippet>{SNIPPET_LIVE}</Snippet>
         </div>
       </Section>
 

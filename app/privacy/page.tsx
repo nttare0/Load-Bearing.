@@ -18,7 +18,7 @@ export default function Privacy() {
   return (
     <LegalPage
       title="Privacy"
-      updated="21 November 2026"
+      updated="30 December 2026"
       summary="Load-Bearing has no accounts and no cookies for tracking. Your chats, plans and reports live in your browser's local storage. The only thing that leaves your browser is the text you submit for analysis, which goes to the model provider — using either the deployment's key or one you paste yourself."
       sections={[
         {

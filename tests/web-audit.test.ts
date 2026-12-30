@@ -39,8 +39,8 @@ test("sitemap lastModified is a content date, not the moment of generation", () 
   const legalTime = legal?.lastModified instanceof Date ? legal.lastModified.getTime() : String(legal?.lastModified);
   const homeTime = home?.lastModified instanceof Date ? home.lastModified.getTime() : String(home?.lastModified);
 
-  // Matches the "updated 21 November 2026" printed on the legal pages.
-  assert.equal(legalTime, Date.UTC(2026, 10, 21));
+  // Matches the "updated 30 December 2026" printed on the legal pages.
+  assert.equal(legalTime, Date.UTC(2026, 11, 30));
   assert.equal(homeTime, Date.UTC(2026, 11, 29));
 });
 

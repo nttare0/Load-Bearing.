@@ -110,6 +110,8 @@ export default function Home() {
   /** The session history and workspace panels collapse independently. */
   const [leftOpen, setLeftOpen] = useState(true);
   const [panelOpen, setPanelOpen] = useState(true);
+  /** Below `xl` the panel is a drawer: starts closed, and is not remembered. */
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   /** Files mid-read at send time, drawn above the composer until their text lands. */
   const [pendingFiles, setPendingFiles] = useState<PendingAttachment[] | null>(null);
   const [thinking, setThinking] = useState<Effort>(DEFAULT_EFFORT);
@@ -848,8 +850,17 @@ export default function Home() {
     }
   }, []);
 
-  /** The right-hand panel, remembered like the chat list: hidden stays hidden. */
+  /**
+   * The right-hand panel, remembered like the chat list: hidden stays hidden.
+   * Below `xl` the same button drives the drawer instead — neither persisted
+   * nor sticky, because opening the panel on a phone must not change what a
+   * wide screen remembers.
+   */
   const togglePanel = useCallback(() => {
+    if (typeof window !== "undefined" && !window.matchMedia("(min-width: 1280px)").matches) {
+      setMobilePanelOpen((open) => !open);
+      return;
+    }
     setPanelOpen((open) => {
       try {
         localStorage.setItem(LS_PANEL, open ? "0" : "1");
@@ -951,12 +962,12 @@ export default function Home() {
               <button
                 type="button"
                 onClick={togglePanel}
-                aria-label={panelOpen ? "Hide the side panel" : "Show the side panel"}
-                aria-expanded={panelOpen}
-                title={panelOpen ? "Hide side panel" : "Show side panel"}
-                className={`hidden items-center gap-1.5 xl:inline-flex $rounded-full border border-[var(--to-line)] px-2.5 py-1 text-xs font-medium shadow-sm transition-colors ${panelOpen ? "bg-[var(--to-accent-soft)] text-[var(--to-ink)]" : "bg-[var(--to-surface)] text-[var(--to-ink-2)] hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"}`}
+                aria-label={panelOpen || mobilePanelOpen ? "Hide the side panel" : "Show the side panel"}
+                aria-expanded={panelOpen || mobilePanelOpen}
+                title={panelOpen || mobilePanelOpen ? "Hide side panel" : "Show side panel"}
+                className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--to-line)] px-2.5 py-1 text-xs font-medium shadow-sm transition-colors ${panelOpen || mobilePanelOpen ? "bg-[var(--to-accent-soft)] text-[var(--to-ink)]" : "bg-[var(--to-surface)] text-[var(--to-ink-2)] hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"}`}
               >
-                {panelOpen ? <PanelRightClose size={14} aria-hidden /> : <PanelRightOpen size={14} aria-hidden />}
+                {panelOpen || mobilePanelOpen ? <PanelRightClose size={14} aria-hidden /> : <PanelRightOpen size={14} aria-hidden />}
                 Panel
               </button>
               <BeamToggle />
@@ -1042,13 +1053,15 @@ export default function Home() {
       </div>
 
       {/* The right-hand panel: this repo's pull requests and this deployment's
-          health, beside the thread on wide screens. */}
-      {panelOpen && (
+          health, beside the thread on wide screens and as a drawer below xl. */}
+      {(panelOpen || mobilePanelOpen) && (
         <SidePanel
           reports={reportsOf(current, analyses).length}
           plans={plans.length}
           messages={current.messages.length}
           onHide={togglePanel}
+          mobileOpen={mobilePanelOpen}
+          onCloseMobile={() => setMobilePanelOpen(false)}
         />
       )}
       </div>

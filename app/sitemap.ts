@@ -17,7 +17,7 @@ import { SITE_URL } from "@/lib/site";
  * Bump a constant when that page's content actually changes. The legal date
  * matches the "updated" date printed on the pages themselves.
  */
-const LEGAL_LAST_MODIFIED = new Date("2026-11-21T00:00:00Z");
+const LEGAL_LAST_MODIFIED = new Date("2026-12-30T00:00:00Z");
 const CONTENT_LAST_MODIFIED = new Date("2026-12-29T00:00:00Z");
 
 export default function sitemap(): MetadataRoute.Sitemap {

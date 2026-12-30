@@ -41,8 +41,7 @@ export function LegalPage({
         <p className="text-[0.8125rem] leading-[1.55] text-ink-2">
           <strong className="font-medium text-foreground">Draft — not legal advice.</strong>{" "}
           This page describes how the software actually behaves and has not been reviewed by a
-          lawyer. Review it, and add the operator&apos;s real name, address and contact details
-          where marked, before you rely on it.
+          lawyer. Review it before you rely on it.
         </p>
       </div>
 
@@ -64,8 +63,8 @@ export function LegalPage({
       </div>
 
       <p className="mt-[1rem] text-[0.75rem] leading-[1.6] text-ink-3">
-        Questions about this page: replace this line with the operator&apos;s real contact details
-        before launch.
+        Questions about this page: contact the operator through the project&apos;s public GitHub
+        repository, github.com/nttare0/Load-Bearing.
       </p>
 
       <SiteFooter className="mt-[0.5rem]" />

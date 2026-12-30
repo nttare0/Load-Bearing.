@@ -45,13 +45,18 @@ import {
  *   is simply "did the pull list load", Vercel "did the health check" —
  *   and links out to the repo and the project.
  *
- * Wide screens only. Under `xl` there is no room beside a 46rem thread,
- * and a panel that squeezed the conversation would be worse than none.
- * The top padding clears the workspace's fixed header, which overlays
- * this column on a new chat. There is no divider line down its left
- * edge — the cards' own borders are enough — and the chevron at its top
- * hides it; the workspace remembers the choice and the top bars offer
- * the way back.
+ * On wide screens it sits beside the thread, sticky, and the choice to
+ * hide it is remembered. Below `xl` there is no room beside a 46rem
+ * thread, so it becomes a drawer instead: off-canvas until the top bar's
+ * Panel button opens it over a backdrop, closed by the backdrop, the
+ * Escape key, or its own Close button. The top padding clears the
+ * workspace's fixed header, which overlays this column on a new chat,
+ * and there is no divider line down its left edge on desktop — the
+ * cards' own borders are enough.
+ *
+ * The "This workspace" card fades while the chat is empty: a brand-new
+ * chat has nothing to count, and three zeroes at full strength read as
+ * three facts. Hovering brings it back; the counts never change.
  */
 
 type Tab = "diff" | "checks";
@@ -131,6 +136,8 @@ export function SidePanel({
   plans,
   messages,
   onHide,
+  mobileOpen = false,
+  onCloseMobile,
 }: {
   /** Reports held by the open chat. */
   reports: number;
@@ -140,6 +147,10 @@ export function SidePanel({
   messages: number;
   /** Hides the panel; the top bars carry the button that brings it back. */
   onHide?: () => void;
+  /** Below `xl`: whether the drawer is open. No effect on wide screens. */
+  mobileOpen?: boolean;
+  /** Closes the mobile drawer (backdrop, Escape, or its Close button). */
+  onCloseMobile?: () => void;
 }) {
   const [tab, setTab] = useState<Tab>("diff");
   const [changesOpen, setChangesOpen] = useState(true);
@@ -167,6 +178,17 @@ export function SidePanel({
     loadHealth();
   }, [loadPulls, loadHealth]);
 
+  // The mobile drawer is a modal-ish layer: Escape closes it, like the
+  // backdrop click. Wide screens never see this.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onCloseMobile?.();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileOpen, onCloseMobile]);
+
   const tabClass = (active: boolean) =>
     `flex-1 rounded-[calc(var(--to-radius-sm)-2px)] py-[3px] text-center text-xs transition-colors ${
       active
@@ -179,26 +201,39 @@ export function SidePanel({
       ? `${pulls.value.counts.open} open · ${pulls.value.counts.merged} merged`
       : null;
 
+  const workspaceEmpty = messages === 0 && reports === 0;
+
   const cardClass =
     "rounded-[var(--to-radius)] border border-[var(--to-line)] bg-[var(--to-surface)] p-1.5";
 
   return (
-    <aside
-      aria-label="Repository and deployment"
-      className="sticky top-0 hidden h-dvh w-[15.5rem] shrink-0 overflow-y-auto px-2.5 pt-[3.75rem] pb-2.5 xl:block"
-    >
+    <>
+      {mobileOpen && (
+        <button
+          type="button"
+          aria-label="Close the side panel"
+          onClick={onCloseMobile}
+          className="fixed inset-0 z-30 bg-black/30 xl:hidden"
+        />
+      )}
+      <aside
+        aria-label="Repository and deployment"
+        className={`fixed inset-y-0 right-0 z-40 w-[min(85vw,20rem)] overflow-y-auto bg-[var(--to-bg)] px-2.5 pt-[3.75rem] pb-2.5 shadow-xl transition-transform duration-300 motion-reduce:transition-none xl:sticky xl:top-0 xl:h-dvh xl:w-[15.5rem] xl:shrink-0 xl:bg-transparent xl:shadow-none xl:transition-none ${
+          mobileOpen ? "translate-x-0" : "invisible translate-x-full"
+        } xl:visible xl:translate-x-0`}
+      >
       <div className="flex flex-col gap-2.5">
         {onHide && (
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={onHide}
-              aria-label="Hide the side panel"
-              title="Hide panel"
+              onClick={() => (mobileOpen ? onCloseMobile?.() : onHide())}
+              aria-label={mobileOpen ? "Close the side panel" : "Hide the side panel"}
+              title={mobileOpen ? "Close panel" : "Hide panel"}
               className="inline-flex items-center gap-1 rounded-full border border-[var(--to-line)] bg-[var(--to-surface)] px-2 py-[3px] text-xs font-medium text-[var(--to-ink-2)] shadow-sm transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
             >
               <PanelRightClose size={13} aria-hidden />
-              Hide
+              {mobileOpen ? "Close" : "Hide"}
             </button>
           </div>
         )}
@@ -407,7 +442,10 @@ export function SidePanel({
         </section>
 
         {/* ---- This workspace -------------------------------------------- */}
-        <section className={cardClass} aria-label="This workspace">
+        <section
+          className={`${cardClass} transition-opacity duration-300 ${workspaceEmpty ? "opacity-45 hover:opacity-100" : ""}`}
+          aria-label="This workspace"
+        >
           <h2 className="px-2 pt-1 pb-1.5 text-[0.8125rem] text-[var(--to-ink-2)]">This workspace</h2>
           <StatRow icon={<FileText size={14} />} label="Reports in this chat" value={reports} />
           <StatRow icon={<MessageSquare size={14} />} label="Messages" value={messages} />
@@ -452,6 +490,7 @@ export function SidePanel({
           </a>
         </section>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }

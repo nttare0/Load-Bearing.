@@ -11,7 +11,7 @@ export default function Terms() {
   return (
     <LegalPage
       title="Terms"
-      updated="21 November 2026"
+      updated="30 December 2026"
       summary="Load-Bearing produces a reading of a plan: the claims it rests on, ranked by impact, with the cheapest test for each. It is analysis, not advice, and it can be wrong. Use it to decide what to check, not what to do."
       sections={[
         {
