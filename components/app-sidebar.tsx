@@ -39,12 +39,20 @@ export function AppSidebar({
     <Sidebar className="border-r-0" {...props}>
       <SidebarHeader>
         <div className="flex items-center justify-between px-2 py-1">
-          <span className="font-semibold tracking-tight text-ink">Load-Bearing</span>
+          <span className="flex items-center gap-2 font-semibold tracking-tight text-ink">
+            <span
+              aria-hidden
+              className="flex size-6 items-center justify-center rounded-md bg-[var(--to-accent-soft)] text-[var(--to-ink)]"
+            >
+              <Scale className="size-3.5" />
+            </span>
+            Load-Bearing
+          </span>
           <SidebarTrigger className="text-ink-3" />
         </div>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={onCreate}>
+            <SidebarMenuButton variant="outline" onClick={onCreate}>
               <Plus />
               <span>New chat</span>
             </SidebarMenuButton>

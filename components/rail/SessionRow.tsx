@@ -5,7 +5,7 @@ import { Archive, MoreHorizontal, RotateCcw } from "lucide-react";
 import { DeleteButton } from "@/components/rare/delete-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { SessionListItem } from "@/lib/session-list";
+import { formatSessionTime, type SessionListItem } from "@/lib/session-list";
 
 export function SessionRow({
   item,
@@ -68,7 +68,7 @@ export function SessionRow({
             )}
             {archived && <span className="rounded-sm border border-[var(--to-border)] px-1">Archived</span>}
             <time dateTime={workspace.updatedAt} suppressHydrationWarning>
-              {formatUpdatedAt(workspace.updatedAt)}
+              {formatSessionTime(workspace.updatedAt)}
             </time>
           </span>
         </button>
@@ -139,13 +139,3 @@ export function SessionRow({
   );
 }
 
-function formatUpdatedAt(value: string): string {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return "";
-  return new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
-}
