@@ -38,7 +38,12 @@ export function searchSessions(
       ];
       return content.some((value) => value.toLocaleLowerCase().includes(term));
     })
-    .toSorted((a, b) => Date.parse(b.workspace.updatedAt) - Date.parse(a.workspace.updatedAt));
+    .toSorted(
+      (a, b) =>
+        Date.parse(b.workspace.updatedAt) - Date.parse(a.workspace.updatedAt) ||
+        a.title.localeCompare(b.title) ||
+        a.workspace.id.localeCompare(b.workspace.id)
+    );
 }
 
 /** Group sessions by the user's local calendar day, not elapsed 24-hour blocks. */
@@ -67,6 +72,53 @@ export function sessionGroup(updatedAt: string, now = new Date()): SessionGroup 
   if (daysAgo <= 7) return "Previous 7 Days";
   if (daysAgo <= 30) return "Previous 30 Days";
   return "Older";
+}
+
+/**
+ * Whether a session holds anything worth listing.
+ *
+ * A brand-new chat gets a workspace up front, so storage accumulates empty
+ * shells (no messages, no plans, no resources) that say nothing in a history
+ * list. The rail hides those — except the one currently open, which stays
+ * visible as the place you are. Hiding is not deleting: the workspace is
+ * untouched in storage.
+ */
+export function hasSessionContent(item: SessionListItem): boolean {
+  const { workspace } = item;
+  return workspace.messages.length > 0 || workspace.plans.length > 0 || workspace.resources.length > 0;
+}
+
+/**
+ * The row timestamp, sized to what the group heading doesn't already say:
+ * today needs only the time, yesterday the word plus time, the last week the
+ * weekday, and anything older the date (with the year when it isn't this one).
+ */
+export function formatSessionTime(updatedAt: string, now = new Date()): string {
+  const date = new Date(updatedAt);
+  if (!Number.isFinite(date.getTime())) return "";
+
+  const daysAgo = localDayNumber(now) - localDayNumber(date);
+  const time = new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" }).format(date);
+  if (daysAgo <= 0) return time;
+  if (daysAgo === 1) return `Yesterday ${time}`;
+  if (daysAgo <= 6) {
+    return `${new Intl.DateTimeFormat("en", { weekday: "short" }).format(date)} ${time}`;
+  }
+  if (date.getFullYear() === now.getFullYear()) {
+    return new Intl.DateTimeFormat("en", {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(date);
+  }
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
 }
 
 function localDayNumber(date: Date): number {
