@@ -3,8 +3,8 @@
 import { Fragment, type ReactNode } from "react";
 import { FlaskConical, Sparkles } from "lucide-react";
 import AIAttachment from "@/components/ai-attachment";
-import AICitations, { type AnswerPart } from "@/components/ai-citations";
 import { CollapsibleRow } from "@/components/CollapsibleRow";
+import { Markdown } from "@/components/Markdown";
 import { PassTrace } from "@/components/PassTrace";
 import { ReasoningPanel } from "@/components/ReasoningPanel";
 import { Report } from "@/components/Report";
@@ -69,7 +69,7 @@ export function Thread({
               {message.text.trim() && (
                 <p
                   title={new Date(message.at).toLocaleString()}
-                  className="max-w-[85%] whitespace-pre-wrap rounded-[1.25rem] bg-[var(--to-surface-2)] px-[0.875rem] py-[0.625rem] text-[0.9375rem] leading-[1.55] text-foreground"
+                  className="max-w-[85%] whitespace-pre-wrap rounded-[1rem] bg-[var(--to-surface-2)] px-[1rem] py-[0.5rem] text-[0.9375rem] leading-[1.6] text-foreground"
                 >
                   {message.text}
                 </p>
@@ -83,17 +83,23 @@ export function Thread({
         return (
           <div key={message.id} className="flex flex-col gap-[0.625rem]">
             {message.kind === "answer" && (
-              <div className="flex flex-col gap-[0.375rem]">
-                {message.sources && message.sources.length > 0 ? (
-                  <AICitations
-                    parts={sourcedParts(message.text, message.sources.map((s) => s.id))}
-                    sources={message.sources}
-                    className="max-w-none whitespace-pre-wrap"
-                  />
-                ) : (
-                  <p className="max-w-[46rem] whitespace-pre-wrap text-[0.9375rem] leading-[1.65] text-foreground">
-                    {message.text}
-                  </p>
+              <div className="flex flex-col gap-[0.5rem]">
+                <Markdown>{message.text}</Markdown>
+                {message.sources && message.sources.length > 0 && (
+                  <ol className="flex max-w-[46rem] flex-col gap-[0.25rem] text-[0.8125rem] text-ink-2">
+                    {message.sources.map((source) => (
+                      <li key={source.id} className="truncate">
+                        <a
+                          href={source.url}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          className="text-[var(--to-accent)] hover:underline"
+                        >
+                          {source.title || source.url}
+                        </a>
+                      </li>
+                    ))}
+                  </ol>
                 )}
                 <p className="max-w-[46rem] text-[0.75rem] leading-[1.55] text-ink-3">
                   {message.basis === "general"
@@ -135,17 +141,9 @@ export function Thread({
                   icon={<FlaskConical aria-hidden className="size-3.5 shrink-0 text-ink-3" />}
                   label={analysis.title}
                   meta={
-                    <span className="flex items-baseline gap-[0.375rem]">
-                      <span>{analysis.claims.length} claims</span>
-                      <span aria-hidden>·</span>
-                      <span>run {analysis.run ?? 1}</span>
-                      {message.passes && message.passes.length > 0 && (
-                        <>
-                          <span aria-hidden>·</span>
-                          <span>{formatDuration(message.passes.reduce((n, p) => n + p.ms, 0))}</span>
-                        </>
-                      )}
-                    </span>
+                    message.passes && message.passes.length > 0 ? (
+                      <span>{formatDuration(message.passes.reduce((n, p) => n + p.ms, 0))}</span>
+                    ) : undefined
                   }
                 >
                   {message.passes && message.passes.length > 0 && (
@@ -178,17 +176,7 @@ export function Thread({
 
             {/* The small print, under the turn: when it happened, and for an
                 answer, what it had read. The exact time is the title. */}
-            <MetaLine at={message.at}>
-              {message.lookedAt && (
-                <>
-                  <span aria-hidden>·</span>
-                  <span>
-                    read {message.lookedAt.analyses} reports · {message.lookedAt.claims} claims ·{" "}
-                    {message.lookedAt.tested} tested
-                  </span>
-                </>
-              )}
-            </MetaLine>
+            <MetaLine at={message.at} />
           </div>
         );
       })}
@@ -229,24 +217,4 @@ function relativeTime(iso: string): string {
   const days = Math.round(hours / 24);
   if (days < 7) return `${days}d ago`;
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-
-/**
- * An answer's paragraphs as citation parts: the sources search actually
- * returned back the whole answer, so they hang on its last paragraph —
- * the chip's preview lists them all, and no span claims a backing the
- * provider never gave it.
- */
-function sourcedParts(text: string, sourceIds: string[]): AnswerPart[] {
-  const paragraphs = text.split(/\n{2,}/).filter((p) => p.trim().length > 0);
-  const parts: AnswerPart[] = [];
-  paragraphs.forEach((paragraph, i) => {
-    if (i > 0) parts.push({ text: "\n\n" });
-    parts.push(
-      i === paragraphs.length - 1
-        ? { text: paragraph, cite: sourceIds }
-        : { text: paragraph }
-    );
-  });
-  return parts.length > 0 ? parts : [{ text, cite: sourceIds }];
 }

@@ -14,7 +14,6 @@ import {
   KeyRound,
   LayoutGrid,
   MessageSquare,
-  PanelRightClose,
   Plus,
   RefreshCw,
   X,
@@ -135,7 +134,6 @@ export function SidePanel({
   reports,
   plans,
   messages,
-  onHide,
   mobileOpen = false,
   onCloseMobile,
 }: {
@@ -145,8 +143,6 @@ export function SidePanel({
   plans: number;
   /** Messages in the open chat. */
   messages: number;
-  /** Hides the panel; the top bars carry the button that brings it back. */
-  onHide?: () => void;
   /** Below `xl`: whether the drawer is open. No effect on wide screens. */
   mobileOpen?: boolean;
   /** Closes the mobile drawer (backdrop, Escape, or its Close button). */
@@ -196,11 +192,6 @@ export function SidePanel({
         : "text-[var(--to-ink-3)] hover:text-[var(--to-ink-2)]"
     }`;
 
-  const countsLine =
-    pulls.status === "ok" && pulls.value.counts
-      ? `${pulls.value.counts.open} open · ${pulls.value.counts.merged} merged`
-      : null;
-
   const workspaceEmpty = messages === 0 && reports === 0;
 
   const cardClass =
@@ -239,20 +230,6 @@ export function SidePanel({
               className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--to-border)] bg-[var(--to-surface)] px-2.5 py-[5px] text-xs font-medium text-[var(--to-ink-2)] shadow-sm transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
             >
               <X size={13} aria-hidden /> Close
-            </button>
-          </div>
-        )}
-        {onHide && (
-          <div className="hidden justify-end xl:flex">
-            <button
-              type="button"
-              onClick={() => (mobileOpen ? onCloseMobile?.() : onHide())}
-              aria-label={mobileOpen ? "Close the side panel" : "Hide the side panel"}
-              title={mobileOpen ? "Close panel" : "Hide panel"}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--to-border)] bg-[var(--to-surface)] px-2 py-[3px] text-xs font-medium text-[var(--to-ink-2)] shadow-sm transition-colors hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"
-            >
-              <PanelRightClose size={13} aria-hidden />
-              {mobileOpen ? "Close" : "Hide"}
             </button>
           </div>
         )}
@@ -301,9 +278,6 @@ export function SidePanel({
                       className={`shrink-0 text-[var(--to-ink-3)] transition-transform ${changesOpen ? "rotate-90" : ""}`}
                     />
                   </span>
-                  {countsLine && (
-                    <span className="pl-6 text-[11px] leading-tight text-[var(--to-ink-3)]">{countsLine}</span>
-                  )}
                 </button>
                 <button
                   type="button"

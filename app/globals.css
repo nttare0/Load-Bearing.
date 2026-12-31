@@ -33,7 +33,7 @@
   --to-bg: hsl(0 0% 100%);
   --to-surface: hsl(0 0% 100%);
   --to-surface-2: hsl(240 4.8% 95.9%);
-  --to-border: hsl(240 4.9% 83.9%);
+  --to-border: #E8E6E1;
   --to-border-strong: hsl(240 4.9% 46%);
   --to-ink: hsl(240 5.9% 10%);
   --to-ink-2: hsl(240 5.3% 26.1%);
@@ -150,12 +150,26 @@
   --input: var(--to-border);
   --ring: var(--to-accent);
   --radius: var(--to-radius);
+
+  /* The sidebar is a warm paper tone, a step off the white canvas, with the
+     same hairline as everything else. */
+  --sidebar: #FAF9F7;
+  --sidebar-foreground: var(--to-ink);
+  --sidebar-accent: #F1EFEB;
+  --sidebar-accent-foreground: var(--to-ink);
+  --sidebar-border: #E8E6E1;
+  --sidebar-ring: var(--to-accent);
+  --sidebar-primary: var(--to-accent);
+  --sidebar-primary-foreground: var(--to-on-accent);
 }
 
 .dark {
   /* tiny office's dark theme, same ratios: page darker than panels, visible
      edges, a lighter accent with dark words on it. */
   --to-bg: hsl(240 6% 8%);
+  --sidebar: var(--to-surface);
+  --sidebar-accent: var(--to-surface-2);
+  --sidebar-border: var(--to-border);
   --to-surface: hsl(240 5.1% 15%);
   --to-surface-2: hsl(240 5.7% 18.2%);
   --to-border: hsl(240 5.3% 36%);
@@ -234,6 +248,14 @@
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);

@@ -107,7 +107,7 @@ export default function Home() {
   const [writeFailure, setWriteFailure] = useState<WriteFailure | null>(null);
   /** The session history and workspace panels collapse independently. */
   const [leftOpen, setLeftOpen] = useState(true);
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(false);
   /** Below `xl` the panel is a drawer: starts closed, and is not remembered. */
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   /** Files mid-read at send time, drawn above the composer until their text lands. */
@@ -146,7 +146,7 @@ export default function Home() {
       const stored = localStorage.getItem(LS_ANALYSES);
       if (stored) setAnalyses(JSON.parse(stored) as Record<string, Analysis>);
       setLeftOpen(localStorage.getItem(LS_RAIL) !== "0");
-      setPanelOpen(localStorage.getItem(LS_PANEL) !== "0");
+      setPanelOpen(localStorage.getItem(LS_PANEL) === "1");
       setLlm(readSettings());
       const savedThinking = localStorage.getItem(LS_THINKING);
       if (savedThinking === "quick" || savedThinking === "think" || savedThinking === "deep") {
@@ -878,10 +878,8 @@ export default function Home() {
       onSend={(text, keep, effort, files) => send(text, keep, effort ?? thinking, files)}
       busy={busy}
       aiMode={mode}
-      workspaceName={currentTitle}
       keep={keep}
       onKeepChange={setKeep}
-      recent={current ? reportsOf(current, analyses).map((a) => ({ id: a.id, title: a.title })) : []}
       stage={stage}
       draft={draftPlan}
       thinking={thinking}
@@ -1055,7 +1053,6 @@ export default function Home() {
           reports={reportsOf(current, analyses).length}
           plans={plans.length}
           messages={current.messages.length}
-          onHide={togglePanel}
           mobileOpen={mobilePanelOpen}
           onCloseMobile={() => setMobilePanelOpen(false)}
         />

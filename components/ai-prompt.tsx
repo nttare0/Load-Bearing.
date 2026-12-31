@@ -115,6 +115,8 @@ interface AIPromptProps {
   busy?: boolean;
   /** Hide the model menu, for a box with only one model. */
   showModel?: boolean;
+  /** Extra controls for the toolbar, before the send button. */
+  toolbar?: ReactNode;
   className?: string;
 }
 
@@ -448,7 +450,7 @@ function CommandPill({
   return (
     <motion.li
       animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-      className="flex h-11 items-center gap-1.5 rounded-xl bg-blue-500/10 pr-1.5 pl-2.5 text-blue-600 text-sm dark:text-blue-400"
+      className="flex h-11 items-center gap-1.5 rounded-xl bg-[var(--to-accent-soft)] pr-1.5 pl-2.5 text-[var(--to-accent)] text-sm"
       exit={{
         opacity: 0,
         filter: "blur(2px)",
@@ -464,7 +466,7 @@ function CommandPill({
       {command.label}
       <button
         aria-label={`Remove ${command.label} command`}
-        className="flex size-6 items-center justify-center rounded-full transition-colors duration-150 hover:bg-blue-500/10 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-blue-500"
+        className="flex size-6 items-center justify-center rounded-full transition-colors duration-150 hover:bg-[var(--to-accent-soft)] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-[var(--to-accent)]"
         onClick={onRemove}
         type="button"
       >
@@ -517,7 +519,7 @@ function SendButton({
       }
       className={cn(
         "relative size-8 shrink-0 rounded-full select-none touch-manipulation",
-        "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/60",
+        "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--to-accent)]",
         "transition-[background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
         // Fills in once there is something to send, so the button says
         // "ready" before it is pressed. Stop keeps the same fill.
@@ -610,7 +612,7 @@ function PromoHeader({
           className={cn(
             "flex h-6 shrink-0 items-center gap-1 rounded-full px-2 font-medium",
             "transition-[background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
-            "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-blue-500",
+            "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-[var(--to-accent)]",
             inUse
               ? "text-black/40 dark:text-white/40"
               : "text-black hover:bg-black/5 dark:text-white dark:hover:bg-white/10"
@@ -663,7 +665,7 @@ const ghostButton = cn(
   "hover:bg-black/5 hover:text-black data-[state=open]:bg-black/5 data-[state=open]:text-black",
   "dark:data-[state=open]:bg-white/10 dark:data-[state=open]:text-white dark:hover:bg-white/10 dark:hover:text-white",
   "transition-[background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
-  "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/60"
+  "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--to-accent)]"
 );
 
 const menuPanel =
@@ -840,6 +842,7 @@ export default function AI_Prompt({
   draft,
   busy = false,
   showModel = true,
+  toolbar,
   className,
 }: AIPromptProps) {
   const [innerValue, setInnerValue] = useState("");
@@ -1105,7 +1108,7 @@ export default function AI_Prompt({
             "relative flex flex-col rounded-[18px] bg-white ring-1 ring-black/[0.08] dark:bg-zinc-900 dark:ring-white/10",
             "shadow-[0_1px_2px_rgb(0_0_0/0.04),0_6px_20px_-10px_rgb(0_0_0/0.12)]",
             "transition-shadow duration-150 has-[textarea:focus-visible]:ring-black/20 dark:has-[textarea:focus-visible]:ring-white/25",
-            isDragging && "ring-blue-500/60 dark:ring-blue-400/60"
+            isDragging && "ring-[var(--to-accent)]"
           )}
           onDragLeave={(e) => {
             if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
@@ -1131,7 +1134,7 @@ export default function AI_Prompt({
             <div className="relative flex flex-col items-center px-3 pt-3 pb-1">
               <button
                 aria-label="Close voice input"
-                className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-full text-black/50 transition-colors duration-150 hover:bg-black/5 hover:text-black focus-visible:ring-2 focus-visible:ring-blue-500/60 focus-visible:outline-hidden dark:text-white/50 dark:hover:bg-white/5 dark:hover:text-white"
+                className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-full text-black/50 transition-colors duration-150 hover:bg-black/5 hover:text-black focus-visible:ring-2 focus-visible:ring-[var(--to-accent)] focus-visible:outline-hidden dark:text-white/50 dark:hover:bg-white/5 dark:hover:text-white"
                 onClick={closeVoice}
                 type="button"
               >
@@ -1252,7 +1255,7 @@ export default function AI_Prompt({
               className={cn(
                 "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full ring-1 ring-black/10 dark:ring-white/15",
                 "text-black/60 hover:bg-black/5 hover:text-black dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white",
-                "has-focus-visible:ring-2 has-focus-visible:ring-blue-500/60",
+                "has-focus-visible:ring-2 has-focus-visible:ring-[var(--to-accent)]",
                 "transition-[background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
               )}
               title="Attach files, or drop or paste them"
@@ -1287,6 +1290,7 @@ export default function AI_Prompt({
               />
             )}
             <div className="flex-1" />
+            {toolbar}
             <SendButton
               canSend={canSend}
               onLongPress={voiceAvailable ? openVoice : undefined}
@@ -1300,7 +1304,7 @@ export default function AI_Prompt({
           <div
             aria-hidden="true"
             className={cn(
-              "pointer-events-none absolute inset-0 flex items-center justify-center rounded-[18px] border border-blue-500/50 border-dashed bg-white/85 text-blue-600 text-xs transition-opacity duration-150 dark:bg-zinc-900/85 dark:text-blue-400",
+              "pointer-events-none absolute inset-0 flex items-center justify-center rounded-[18px] border border-[var(--to-accent)] border-dashed bg-white/85 text-[var(--to-accent)] text-xs transition-opacity duration-150 dark:bg-zinc-900/85 ",
               isDragging ? "opacity-100" : "opacity-0"
             )}
           >
