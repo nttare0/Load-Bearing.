@@ -39,7 +39,7 @@ import {
  *   server-side hop, because the browser-direct fetch proved fragile in
  *   the wild. Counts in the header, a refresh that re-asks, relative
  *   times on the rows, and an honest error when GitHub is unreachable.
- * - **Checks** reads `/api/health` (model, storage, skills) and links to
+ * - **Checks** reads `/api/health` (model, storage) and links to
  *   the Settings sections that change those answers.
  * - **This workspace** counts what the open chat actually holds.
  * - **Connectors** names GitHub and Vercel with a live dot each — GitHub
@@ -78,7 +78,6 @@ interface Health {
   provider?: string | null;
   model?: string | null;
   storage?: string | null;
-  skills?: { mirofish?: boolean };
   time?: string;
 }
 
@@ -415,11 +414,6 @@ export function SidePanel({
                     label="Storage"
                     value={health.value.storage ?? "—"}
                     on={Boolean(health.value.storage)}
-                  />
-                  <CheckRow
-                    label="MiroFish"
-                    value={health.value.skills?.mirofish ? "enabled" : "not enabled"}
-                    on={Boolean(health.value.skills?.mirofish)}
                   />
                   <div className="mt-1 flex items-center justify-between border-t border-[var(--to-border)] px-3 pt-2 pb-1">
                     <span className="text-xs text-[var(--to-ink-3)]">

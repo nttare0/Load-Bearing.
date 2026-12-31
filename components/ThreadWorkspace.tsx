@@ -30,7 +30,6 @@ export function ThreadWorkspace({
   busy,
   reasoning,
   composer,
-  mirofish,
   demo,
   onExample,
 }: {
@@ -45,7 +44,6 @@ export function ThreadWorkspace({
   /** The thinking steps of the run in progress, streamed. */
   reasoning?: ReasonStep[];
   composer: ReactNode;
-  mirofish?: boolean;
   /** No model configured: what comes back is a worked example, not your plan. */
   demo?: boolean;
   /** Hand a worked example to the composer. */
@@ -129,7 +127,6 @@ export function ThreadWorkspace({
     <div className="flex flex-1 flex-col gap-[1.5rem]">
       {demo && <DemoNotice />}
       <Thread
-        mirofish={mirofish}
         messages={workspace.messages}
         analyses={analyses}
         prevOf={prevOf}

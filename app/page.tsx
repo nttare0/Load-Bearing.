@@ -91,8 +91,6 @@ export default function Home() {
   const [keep, setKeep] = useState(false);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"demo" | "live" | null>(null);
-  /** The simulation skill, as reported by the server. Off unless it says otherwise. */
-  const [mirofish, setMirofish] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [workspaceReadIssue, setWorkspaceReadIssue] = useState<WorkspaceReadIssue | null>(null);
   // Keep workspace writes disabled until hydration confirms the stored list is
@@ -186,10 +184,8 @@ export default function Home() {
         ai?: "configured" | "demo";
         provider?: string;
         storage?: string;
-        skills?: { mirofish?: boolean };
       }) => {
         setMode(data.ai === "configured" ? "live" : "demo");
-        setMirofish(data.skills?.mirofish === true);
       })
       .catch(() => setMode(null));
   }, []);
@@ -1045,7 +1041,6 @@ export default function Home() {
             busy={busy}
             reasoning={reasoning}
             composer={composer}
-            mirofish={mirofish}
             demo={mode === "demo"}
             onExample={(text) => setDraftPlan(text)}
           />

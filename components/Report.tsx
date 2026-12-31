@@ -19,7 +19,6 @@ import { ClaimCard } from "@/components/ClaimCard";
 import { DependencyGraph } from "@/components/DependencyGraph";
 import { PriorityChart } from "@/components/PriorityChart";
 import { ProgressPanel } from "@/components/ProgressPanel";
-import { ResearchPanel } from "@/components/ResearchPanel";
 import { RunDiff } from "@/components/RunDiff";
 import { VerdictBanner } from "@/components/VerdictBanner";
 import { StatusBadge } from "@/components/ConfidenceBadge";
@@ -41,9 +40,6 @@ type Props = {
   /** Re-run this plan's latest text. Absent on a shared report. */
   onRerun?: () => void;
   rerunBusy?: boolean;
-  /** Whether the simulation skill is enabled on this deployment. Off by
-   *  default: a tab that only ever says "not enabled" is a dead end. */
-  mirofish?: boolean;
 };
 
 export function Report({
@@ -55,7 +51,6 @@ export function Report({
   previous,
   onRerun,
   rerunBusy = false,
-  mirofish = false,
 }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setTab] = useState("graph");
@@ -300,7 +295,6 @@ export function Report({
         <TabsList variant="line">
           <TabsTrigger value="graph">Dependency map</TabsTrigger>
           <TabsTrigger value="premortem">Pre-mortem</TabsTrigger>
-          {mirofish && <TabsTrigger value="simulate">Simulate</TabsTrigger>}
           <TabsTrigger value="markdown">Report text</TabsTrigger>
         </TabsList>
 
@@ -350,14 +344,6 @@ export function Report({
             })
           )}
         </TabsContent>
-
-        {/* Beside the report, never inside it: this tab produces predictions,
-            and a prediction is not something the report can hold. */}
-        {mirofish && (
-          <TabsContent value="simulate">
-            <ResearchPanel claims={analysis.claims} />
-          </TabsContent>
-        )}
 
         <TabsContent value="markdown">
           <div className="relative">
