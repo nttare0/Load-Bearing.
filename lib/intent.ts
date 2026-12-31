@@ -1,0 +1,124 @@
+/**
+ * Which thing did the person just ask for?
+ *
+ * The composer used to guess with a regex: under 400 characters ending in a
+ * question mark, or starting with what/why/how. That is wrong in both
+ * directions, and wrong in a way the person cannot see — type "should we hire a
+ * third rider?" and get a report instead of an answer; paste a short plan in the
+ * imperative and get a chat reply instead of an analysis.
+ *
+ * So the routing decision moves to the model, prompted with the shapes the
+ * workspace already knows: a plan is a statement of intent about the world
+ * ("we will…", a number, a date, a market), and a question is a request for
+ * something known or already in the workspace. The classifier returns a label and
+ * nothing else.
+ *
+ * The regex survives as `guessIntent`, used in exactly two places: as the
+ * fallback when there is no key (demo mode) or the classifier call fails, and in
+ * tests. It is a safety net, not the router.
+ *
+ * One part of the decision is not the model's at all, and never was safe to
+ * leave to a guess: anything shorter than the shortest acceptable plan
+ * (`PLAN_MIN_LENGTH`, the same bound `/api/analyze` enforces) cannot be
+ * appraised, so routing it to "plan" only earns the person an error turn for
+ * saying hello. Short messages are conversation — "question".
+ * `shortcutIntent` says so deterministically, and both the fallback and the
+ * route apply it before anything else.
+ *
+ * There are exactly two destinations: appraise a plan, or answer in chat.
+ * Load-Bearing does not act in other apps. A message that asks for something
+ * to be done elsewhere ("send this to #general", "check my inbox") is
+ * answered in words — a draft, an explanation, a breakdown — and labelled
+ * as the chat answer it is.
+ */
+
+export type Intent = "plan" | "question";
+
+/** One line, so the classifier cannot wander off into an explanation. */
+export const INTENT_PROMPT = `You label a single message sent to a plan-analysis tool. Answer with exactly one word.
+
+- "plan" — the message states an intention, a decision, a strategy, or a course of action. It asserts things about the world that could be wrong: a number, a date, a market, a cost, a customer, a capability. A plan must assert something checkable or describe a course of action with substance; merely naming a topic is not a plan.
+- "question" — the message wants an answer or a conversation, not an appraisal: it asks for information about a report already in the workspace, about a concept, or about what to do next. Greetings and small talk ("hi", "thanks", "how are you") are questions. So are short fragments and topic phrases that assert nothing — "building an agent harness", "ideas for pricing" — where the person is opening a conversation or naming a topic to talk about. Requests to do things in other apps ("send this to #general", "check my inbox", "make a ticket for it") are also questions: this tool cannot act in other apps, so they are answered in words — a draft, an explanation, a breakdown — never appraised as plans.
+
+A message that asks a question about a plan it also describes is a "question".
+Do not explain. Output only plan or question.`;
+
+/** Trim to the shape the classifier needs; the whole plan is wasteful and slow. */
+export function intentSample(text: string, limit = 600): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  return clean.length <= limit ? clean : `${clean.slice(0, limit)}…`;
+}
+
+/**
+ * The shortest message `/api/analyze` will appraise. One bound, two users:
+ * the analyze route refuses below it, and the router below treats below it
+ * as conversation rather than sending it there to be refused.
+ */
+export const PLAN_MIN_LENGTH = 40;
+
+/** How a conversation opens. Short ones only: a long message that begins
+ *  "Hi team," goes on to say something, and that something decides. */
+const GREETING_START = /^(hi|hy|hiya|hello|hey|good morning|good afternoon|good evening|thanks|thank you|ok|okay|yes|no|yo)\b/i;
+
+/**
+ * Imperative openings. In the fallback these are chat requests — "check my
+ * inbox for…", "send a draft of…" — answered in words. A plan rarely opens
+ * with a bare verb aimed at the reader; it opens with what will be true.
+ */
+const IMPERATIVE_START =
+  /^(?:please\s+|can you\s+|could you\s+)?(send|post|create|add|delete|remove|update|schedule|book|email|message|remind|fetch|check|list|connect|write|draft|explain|show|give|tell)\b/i;
+
+/**
+ * The part of routing that needs no model.
+ *
+ * Everything under `PLAN_MIN_LENGTH` is a question: the plan route would
+ * refuse it, and an answer (or a short conversation) is strictly better
+ * than an error turn for saying hello. Longer messages return null and
+ * the classifier decides.
+ */
+export function shortcutIntent(text: string): Intent | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  if (trimmed.length < PLAN_MIN_LENGTH) return "question";
+  // Long instructions ("send … to #general") are answered in words too;
+  // only a plan description — which is not a bare imperative aimed at the
+  // reader — goes on to the classifier.
+  if (IMPERATIVE_START.test(trimmed)) return "question";
+  return null;
+}
+
+/**
+ * The fallback, kept deliberately simple.
+ *
+ * Long messages are plans: a question that takes 600 characters to ask is,
+ * in practice, a plan with a question mark at the end. Short ones are
+ * conversation by `shortcutIntent`; the rest are read for interrogative
+ * or imperative shape.
+ */
+export function guessIntent(text: string): Intent {
+  const trimmed = text.trim();
+  if (trimmed.length >= 400) return "plan";
+  const shortcut = shortcutIntent(trimmed);
+  if (shortcut) return shortcut;
+  if (trimmed.length < 120 && GREETING_START.test(trimmed)) return "question";
+  if (/\?\s*$/.test(trimmed)) return "question";
+  if (/^(what|why|how|which|should|is|are|can|could|do|does|who|when|where)\b/i.test(trimmed)) {
+    return "question";
+  }
+  if (IMPERATIVE_START.test(trimmed)) return "question";
+  return "plan";
+}
+
+/** Parse whatever the model said into a label, defaulting rather than throwing. */
+export function readIntent(answer: string, fallback: Intent): Intent {
+  const word = answer.trim().toLowerCase().replace(/[^a-z]/g, "");
+  if (word.startsWith("question")) return "question";
+  if (word.startsWith("plan")) return "plan";
+  return fallback;
+}
+
+/** What the composer shows. Both actions go through the same box. */
+export const INTENT_LABEL: Record<Intent, string> = {
+  plan: "Analysing a plan",
+  question: "Answering from your workspace",
+};
