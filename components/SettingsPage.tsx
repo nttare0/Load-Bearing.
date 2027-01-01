@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useTheme } from "next-themes";
+import { ThemeSelector } from "@/components/ui/theme-selector";
 import {
   ArrowLeft,
   Brain,
@@ -215,6 +217,7 @@ export function SettingsPage({
     }
   };
 
+  const { theme, setTheme } = useTheme();
   const usingOwnKey = Boolean(settings.key.trim());
   const chosenDeployment = settings.deploymentProvider
     ? deployments.find((option) => option.provider === settings.deploymentProvider)
@@ -298,6 +301,13 @@ export function SettingsPage({
                 title="General"
                 sub="What this app is using right now."
               />
+              <div className="mb-[1.25rem] border-b border-[var(--to-border)] pb-[1.25rem]">
+                <div className="text-[0.875rem] text-foreground">Appearance</div>
+                <p className="mt-[0.125rem] text-[0.75rem] leading-[1.5] text-ink-3">Light or dark. Stored in this browser.</p>
+                <div className="mt-[1rem]">
+                  <ThemeSelector value={theme ?? null} onChange={(next) => setTheme(next)} />
+                </div>
+              </div>
               <div className="mb-[0.5rem] text-[0.75rem] text-ink-3">4 of 4 set</div>
               <div className="flex flex-col">
                 <FactRow label="Model" value={model ? prettyModel(model) : "none"} tone={mode === "live" ? "ok" : "off"} />
