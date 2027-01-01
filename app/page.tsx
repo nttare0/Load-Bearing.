@@ -28,6 +28,7 @@ import {
 import { BeamToggle } from "@/components/BeamToggle";
 import type { PendingAttachment } from "@/lib/read-files";
 import { type ChatImage, parseChatImages, shrinkBase64 } from "@/lib/images";
+import type { ChatDocument } from "@/lib/documents";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import type { Analysis } from "@/lib/schema";
 import {
@@ -412,7 +413,13 @@ export default function Home() {
 
   // ---- ask about the work: read-only, answered from the workspace ----
   const ask = useCallback(
-    async (question: string, effort?: string, files?: MessageFile[], images?: ChatImage[]) => {
+    async (
+      question: string,
+      effort?: string,
+      files?: MessageFile[],
+      images?: ChatImage[],
+      documents?: ChatDocument[]
+    ) => {
       if (!current) return;
       setBusy(true);
       append({
@@ -435,6 +442,7 @@ export default function Home() {
           body: JSON.stringify({
             question,
             ...(images?.length ? { images } : {}),
+            ...(documents?.length ? { documents } : {}),
             ...(effort ? { effort } : {}),
             history: current.messages
               .filter((m) => m.kind === "answer" || m.role === "user")
@@ -542,7 +550,14 @@ export default function Home() {
    * a mis-route is visible rather than mysterious.
    */
   const send = useCallback(
-    async (text: string, keep: boolean, effort?: string, files?: MessageFile[], images?: ChatImage[]) => {
+    async (
+      text: string,
+      keep: boolean,
+      effort?: string,
+      files?: MessageFile[],
+      images?: ChatImage[],
+      documents?: ChatDocument[]
+    ) => {
       if (!current) return;
 
       // An unnamed chat takes its name from the first substantial thing said
@@ -583,7 +598,7 @@ export default function Home() {
       }
 
       // Pictures are always a question: a plan is appraised from text alone.
-      if (intent === "question" || (images?.length ?? 0) > 0) await ask(text, effort, files, images);
+      if (intent === "question" || (images?.length ?? 0) > 0) await ask(text, effort, files, images, documents);
       else await analyze(text, keep, { effort, files });
 
       // One line on the turn, so the routing is not invisible work. Only shown
@@ -943,7 +958,9 @@ export default function Home() {
 
   const composer = (
     <Composer
-      onSend={(text, keep, effort, files, images) => send(text, keep, effort ?? thinking, files, images)}
+      onSend={(text, keep, effort, files, images, documents) =>
+        send(text, keep, effort ?? thinking, files, images, documents)
+      }
       busy={busy}
       stage={stage}
       draft={draftPlan}

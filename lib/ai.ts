@@ -3,6 +3,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { visitorCredential } from "./visitor";
 import type { ChatImage } from "./images";
+import type { ChatDocument } from "./documents";
 import {
   geminiKey,
   geminiModel,
@@ -310,6 +311,8 @@ export async function prose(opts: {
   search?: boolean;
   /** Pictures for the last user turn. Search is not used when there are any. */
   images?: ChatImage[];
+  /** PDFs for the last user turn, read natively where the provider can. */
+  documents?: ChatDocument[];
 }): Promise<{
   text: string;
   model: string;
@@ -323,9 +326,10 @@ export async function prose(opts: {
     .map((turn) => `${turn.role === "user" ? "Q" : "A"}: ${turn.content}`)
     .join("\n\n");
   const images = opts.images ?? [];
-  // The search paths take plain text; a question with pictures is answered
-  // from the pictures, plainly.
-  const search = opts.search && images.length === 0;
+  const documents = opts.documents ?? [];
+  // The search paths take plain text; a question with files is answered from
+  // the files, plainly.
+  const search = opts.search && images.length === 0 && documents.length === 0;
 
   if (provider() === "gemini") {
     if (search) {
@@ -351,6 +355,7 @@ export async function prose(opts: {
       system: opts.system,
       user: transcript,
       images,
+      documents,
       maxTokens: opts.maxTokens ?? 1024,
       temperature: 0.3,
       thinkingLevel: opts.thinkingLevel,
@@ -388,7 +393,7 @@ export async function prose(opts: {
   }
 
   // The last user turn carries the pictures, as image blocks before its text.
-  const anthropicTurns = withImagesOnLastUser(opts.turns, images);
+  const anthropicTurns = withAttachmentsOnLastUser(opts.turns, images, documents);
 
   if (search) {
     try {
@@ -433,17 +438,27 @@ export async function prose(opts: {
 
 export { GEMINI_MODELS, generate };
 
-/** Turns as Anthropic takes them: the last user turn gets its pictures as blocks. */
-function withImagesOnLastUser(
+/**
+ * Turns as Anthropic takes them: the last user turn gets its PDFs and pictures
+ * as blocks, ahead of its text.
+ */
+function withAttachmentsOnLastUser(
   turns: { role: "user" | "assistant"; content: string }[],
-  images: ChatImage[]
+  images: ChatImage[],
+  documents: ChatDocument[]
 ): Anthropic.MessageParam[] {
   const last = turns.map((t) => t.role).lastIndexOf("user");
   return turns.map((turn, index) => {
-    if (index !== last || images.length === 0) return { role: turn.role, content: turn.content };
+    if (index !== last || (images.length === 0 && documents.length === 0)) {
+      return { role: turn.role, content: turn.content };
+    }
     return {
       role: turn.role,
       content: [
+        ...documents.map((doc) => ({
+          type: "document" as const,
+          source: { type: "base64" as const, media_type: "application/pdf" as const, data: doc.data },
+        })),
         ...images.map((image) => ({
           type: "image" as const,
           source: { type: "base64" as const, media_type: image.mime, data: image.data },

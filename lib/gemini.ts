@@ -2,6 +2,7 @@ import { z } from "zod";
 import { visitorCredential } from "./visitor";
 import { GEMINI_MODEL_CHOICES } from "./byok";
 import { type ChatImage, isChatImageType } from "./images";
+import type { ChatDocument } from "./documents";
 
 /**
  * Gemini, over its REST API.
@@ -136,6 +137,8 @@ export type GeminiCall = {
   user: string;
   /** Pictures sent with the question, before the text. */
   images?: ChatImage[];
+  /** PDFs sent with the question, as files the model reads natively. */
+  documents?: ChatDocument[];
   maxTokens?: number;
   /** Ask for JSON constrained to this schema. */
   schema?: z.ZodType;
@@ -163,6 +166,10 @@ export const GEMINI_IMAGE_MODEL = "gemini-2.5-flash-image";
 
 function imageParts(images: ChatImage[] | undefined): { inlineData: { mimeType: string; data: string } }[] {
   return (images ?? []).map((image) => ({ inlineData: { mimeType: image.mime, data: image.data } }));
+}
+
+function documentParts(documents: ChatDocument[] | undefined): { inlineData: { mimeType: string; data: string } }[] {
+  return (documents ?? []).map((doc) => ({ inlineData: { mimeType: "application/pdf", data: doc.data } }));
 }
 
 export type GeneratedPicture = { text: string; image: ChatImage; model: string };
@@ -210,7 +217,9 @@ export async function generate(opts: GeminiCall): Promise<GeminiResult> {
   let why: string | null = null;
   const body: Record<string, unknown> = {
     systemInstruction: opts.system ? { parts: [{ text: opts.system }] } : undefined,
-    contents: [{ role: "user", parts: [...imageParts(opts.images), { text: opts.user }] }],
+    contents: [
+      { role: "user", parts: [...imageParts(opts.images), ...documentParts(opts.documents), { text: opts.user }] },
+    ],
     generationConfig: {
       maxOutputTokens: opts.maxTokens ?? 4096,
       temperature: opts.temperature ?? 0.4,
