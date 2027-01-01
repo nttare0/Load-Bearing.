@@ -192,7 +192,7 @@ export function Thread({
               type="button"
               disabled={busy}
               onClick={() => onBranch(message.id)}
-              className="flex w-fit items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-ink-3 opacity-0 transition-opacity hover:bg-[rgba(0,0,0,0.04)] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] disabled:opacity-0 group-hover/msg:opacity-100 pointer-coarse:opacity-100"
+              className="flex w-fit items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-ink-3 opacity-0 transition-opacity hover:bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] disabled:opacity-0 group-hover/msg:opacity-100 pointer-coarse:opacity-100"
             >
               <GitBranch aria-hidden className="size-[14px]" />
               Branch from here

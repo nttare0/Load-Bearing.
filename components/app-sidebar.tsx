@@ -21,7 +21,7 @@ import {
  * 18px outline icons. In the icon rail the row becomes a 36px square.
  */
 export const SIDEBAR_ROW =
-  "h-9 gap-2 rounded-[8px] px-2 text-sm text-[#141414] hover:bg-[rgba(0,0,0,0.04)] hover:text-[#141414] active:bg-[rgba(0,0,0,0.06)] active:text-[#141414] data-[active=true]:bg-[rgba(0,0,0,0.06)] data-[active=true]:font-normal data-[active=true]:text-[#141414] focus-visible:ring-2 focus-visible:ring-[#BA5B3C] [&>svg]:size-[18px] [&>svg]:shrink-0 group-data-[collapsible=icon]:!size-9 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:justify-center";
+  "h-9 gap-2 rounded-[8px] px-2 text-sm text-foreground hover:bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] hover:text-foreground active:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] active:text-foreground data-[active=true]:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] data-[active=true]:font-normal data-[active=true]:text-foreground focus-visible:ring-2 focus-visible:ring-[#BA5B3C] [&>svg]:size-[18px] [&>svg]:shrink-0 group-data-[collapsible=icon]:!size-9 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:justify-center";
 
 /**
  * The sidebar, top to bottom: brand and collapse control, New chat, search,
@@ -59,16 +59,16 @@ export function AppSidebar({
   return (
     <Sidebar
       collapsible="icon"
-      className="border-r border-[rgba(0,0,0,0.08)] bg-[#FAF9F7] text-[#141414]"
+      className="border-r border-[color-mix(in_srgb,var(--foreground)_8%,transparent)] bg-sidebar text-foreground"
       {...props}
     >
       <SidebarHeader className="gap-0 p-2 pb-0">
         <div className="flex h-10 items-center gap-2 px-1 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
-          <SidebarTrigger className="size-8 shrink-0 text-[#6B6B6B] hover:text-[#141414]" />
+          <SidebarTrigger className="size-8 shrink-0 text-ink-3 hover:text-foreground" />
           <span className="flex min-w-0 items-center gap-2">
             <span
               aria-hidden
-              className="flex size-6 shrink-0 items-center justify-center rounded-md bg-[var(--to-accent-soft)] text-[#141414]"
+              className="flex size-6 shrink-0 items-center justify-center rounded-md bg-[var(--to-accent-soft)] text-foreground"
             >
               <Scale className="size-3.5" />
             </span>
@@ -96,7 +96,7 @@ export function AppSidebar({
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
-          <h2 className="shrink-0 px-2 pb-1 pt-1 text-xs font-normal text-[#6B6B6B]">Recents</h2>
+          <h2 className="shrink-0 px-2 pb-1 pt-1 text-xs font-normal text-ink-3">Recents</h2>
           <div className="min-h-0 flex-1 overflow-y-auto">{chats}</div>
         </div>
       </SidebarContent>
