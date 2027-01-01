@@ -63,7 +63,8 @@ export function AppSidebar({
       {...props}
     >
       <SidebarHeader className="gap-0 p-2 pb-0">
-        <div className="flex h-10 items-center justify-between gap-2 px-1 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
+        <div className="flex h-10 items-center gap-2 px-1 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
+          <SidebarTrigger className="size-8 shrink-0 text-[#6B6B6B] hover:text-[#141414]" />
           <span className="flex min-w-0 items-center gap-2">
             <span
               aria-hidden
@@ -75,7 +76,6 @@ export function AppSidebar({
               Load-Bearing
             </span>
           </span>
-          <SidebarTrigger className="size-8 text-[#6B6B6B] hover:text-[#141414]" />
         </div>
       </SidebarHeader>
 
@@ -96,7 +96,7 @@ export function AppSidebar({
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
-          <h2 className="shrink-0 px-2 pb-1 text-xs font-normal text-[#6B6B6B]">Recents</h2>
+          <h2 className="shrink-0 px-2 pb-1 pt-1 text-xs font-normal text-[#6B6B6B]">Recents</h2>
           <div className="min-h-0 flex-1 overflow-y-auto">{chats}</div>
         </div>
       </SidebarContent>
