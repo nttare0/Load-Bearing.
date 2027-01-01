@@ -64,9 +64,11 @@ export function provider(): Provider {
   // A visitor's key decides on its own, whatever the deployment holds.
   const visitor = visitorCredential();
   if (visitor) return visitor.provider;
+  // Gemini is the deployment default when its key is set. The other server
+  // keys stay configured and are used only if Gemini has no key.
+  if (geminiKey()) return "gemini";
   if (process.env.ANTHROPIC_API_KEY) return "anthropic";
   if (openaiCred()) return "openai";
-  if (geminiKey()) return "gemini";
   return "anthropic";
 }
 
