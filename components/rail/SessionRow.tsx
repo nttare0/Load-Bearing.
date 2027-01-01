@@ -5,8 +5,12 @@ import { Archive, MoreHorizontal, RotateCcw } from "lucide-react";
 import { DeleteButton } from "@/components/rare/delete-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatSessionTime, type SessionListItem } from "@/lib/session-list";
+import type { SessionListItem } from "@/lib/session-list";
 
+/**
+ * One chat: its title on a single truncated line, and a ⋯ menu that appears
+ * on hover or focus (and always on touch screens). Nothing else is shown.
+ */
 export function SessionRow({
   item,
   active,
@@ -41,34 +45,33 @@ export function SessionRow({
 
   return (
     <li className="group/session">
-      <div className={`flex h-9 items-center gap-1 px-2 ${active ? "bg-[var(--to-surface-2)]" : "hover:bg-[var(--to-surface-2)]"}`}>
+      <div
+        className={`group/row relative flex h-9 items-center gap-1 rounded-[8px] px-2 transition-colors ${
+          active ? "bg-[rgba(0,0,0,0.06)]" : "hover:bg-[rgba(0,0,0,0.04)]"
+        }`}
+      >
         <button
           type="button"
+          data-session-pick
           onClick={onSelect}
           aria-current={active ? "page" : undefined}
-          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-[var(--to-radius-sm)] px-1 text-left"
+          className="flex h-full min-w-0 flex-1 items-center rounded-[8px] text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
         >
-          <span className={`min-w-0 flex-1 truncate text-[0.8125rem] ${active ? "font-medium text-foreground" : "text-ink-2"}`}>
-            {title}
-          </span>
-          {archived && <span className="shrink-0 text-[0.6875rem] text-ink-3">Archived</span>}
-          <time dateTime={workspace.updatedAt} suppressHydrationWarning className="shrink-0 text-[0.6875rem] text-ink-3">
-            {formatSessionTime(workspace.updatedAt)}
-          </time>
+          <span className={`block min-w-0 truncate ${archived ? "text-[#6B6B6B]" : "text-[#141414]"}`}>{title}</span>
         </button>
 
         <details ref={menu} className="relative shrink-0">
           <summary
             aria-label={`Actions for ${title}`}
             title={`Actions for ${title}`}
-            className="flex size-8 cursor-pointer list-none items-center justify-center rounded-md text-ink-3 hover:bg-[var(--to-bg)] hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--to-accent)] [&::-webkit-details-marker]:hidden"
+            className="flex size-7 cursor-pointer list-none items-center justify-center rounded-md text-[#6B6B6B] opacity-0 transition-opacity hover:bg-[rgba(0,0,0,0.06)] hover:text-[#141414] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] group-hover/row:opacity-100 group-focus-within/row:opacity-100 group-has-[[open]]/row:opacity-100 pointer-coarse:opacity-100 [&::-webkit-details-marker]:hidden"
           >
-            <MoreHorizontal aria-hidden className="size-4" />
+            <MoreHorizontal aria-hidden className="size-[18px]" />
           </summary>
-          <div className="absolute right-0 top-full z-30 mt-1 w-40 rounded-md border border-[var(--to-border)] bg-[var(--to-surface)] p-1 shadow-sm">
+          <div className="absolute right-0 top-full z-30 mt-1 w-40 rounded-lg border border-[rgba(0,0,0,0.08)] bg-[#FAF9F7] p-1 shadow-sm">
             <button
               type="button"
-              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs text-ink-2 hover:bg-[var(--to-surface-2)]"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-[#141414] hover:bg-[rgba(0,0,0,0.04)]"
               onClick={() => {
                 setDraft(title);
                 setRenaming(true);
@@ -78,15 +81,15 @@ export function SessionRow({
             </button>
             <button
               type="button"
-              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs text-ink-2 hover:bg-[var(--to-surface-2)]"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-[#141414] hover:bg-[rgba(0,0,0,0.04)]"
               onClick={() => (archived ? onRestore() : onArchive())}
             >
-              {archived ? <RotateCcw aria-hidden className="size-3.5" /> : <Archive aria-hidden className="size-3.5" />}
+              {archived ? <RotateCcw aria-hidden className="size-[18px]" /> : <Archive aria-hidden className="size-[18px]" />}
               {archived ? "Restore" : "Archive"}
             </button>
             {/* The one delete control for the row: hold to delete, the same
                 control the Report header uses. No second button. */}
-            <div className="mt-1 flex items-center justify-end border-t border-[var(--to-border)]/70 px-1 pt-1.5">
+            <div className="mt-1 flex items-center justify-end border-t border-[rgba(0,0,0,0.08)] px-1 pt-1.5">
               <DeleteButton
                 tile={28}
                 className="rounded-md"
@@ -103,7 +106,7 @@ export function SessionRow({
       </div>
 
       {renaming && (
-        <form onSubmit={commitRename} className="flex items-center gap-1 px-3 pb-2">
+        <form onSubmit={commitRename} className="flex items-center gap-1 px-2 pb-2 pt-1">
           <Input
             autoFocus
             aria-label={`Rename ${title}`}
@@ -118,8 +121,6 @@ export function SessionRow({
           </Button>
         </form>
       )}
-
     </li>
   );
 }
-

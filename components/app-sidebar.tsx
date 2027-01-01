@@ -1,78 +1,113 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { Plus, Scale, Settings2 } from "lucide-react";
 
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 /**
- * The sidebar, laid out like a chat app's: the brand and collapse control at
- * the top, a new-chat action, the saved chats in date groups, and settings at
- * the foot. The legal links live in the site footer only, so they appear once.
+ * Shared row treatment: 36px tall, 14px text, 8px radius and side padding,
+ * 18px outline icons. In the icon rail the row becomes a 36px square.
+ */
+export const SIDEBAR_ROW =
+  "h-9 gap-2 rounded-[8px] px-2 text-sm text-[#141414] hover:bg-[rgba(0,0,0,0.04)] hover:text-[#141414] active:bg-[rgba(0,0,0,0.06)] active:text-[#141414] data-[active=true]:bg-[rgba(0,0,0,0.06)] data-[active=true]:font-normal data-[active=true]:text-[#141414] focus-visible:ring-2 focus-visible:ring-[#BA5B3C] [&>svg]:size-[18px] [&>svg]:shrink-0 group-data-[collapsible=icon]:!size-9 group-data-[collapsible=icon]:!p-0 group-data-[collapsible=icon]:justify-center";
+
+/**
+ * The sidebar, top to bottom: brand and collapse control, New chat, search,
+ * the recent chats (the only part that scrolls), and Settings pinned at the
+ * foot. Terms and Privacy live in Settings. The chat list and search are
+ * passed in because the page owns the saved sessions.
  *
- * Every item is backed by something in this app. The chat list is passed in
- * (the page owns the saved sessions); the rest is fixed.
+ * Desktop collapses to a 56px icon rail with tooltips; the open state is
+ * remembered by the page. On a phone the sidebar is a slide-over drawer, and
+ * picking a chat closes it.
  */
 export function AppSidebar({
   chats,
+  search,
   onCreate,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
-  /** The saved chat list, rendered by the page. */
+  /** The recent chats list. */
   chats?: ReactNode;
+  /** The search trigger and its dialog. */
+  search?: ReactNode;
   /** Starts a new chat. */
   onCreate: () => void;
 }) {
+  const { isMobile, setOpenMobile } = useSidebar();
+
+  // Any chat row marked data-session-pick closes the drawer on a phone. The
+  // search dialog is a React child of the content, so its picks bubble here.
+  const closeDrawerOnPick = (event: MouseEvent<HTMLDivElement>) => {
+    if (!isMobile) return;
+    const target = event.target as Element | null;
+    if (target?.closest?.("[data-session-pick]")) setOpenMobile(false);
+  };
+
   return (
-    <Sidebar className="border-r-0" {...props}>
-      <SidebarHeader>
-        <div className="flex items-center justify-between px-2 py-1">
-          <span className="flex items-center gap-2 font-semibold tracking-tight text-ink">
+    <Sidebar
+      collapsible="icon"
+      className="border-r border-[rgba(0,0,0,0.08)] bg-[#FAF9F7] text-[#141414]"
+      {...props}
+    >
+      <SidebarHeader className="gap-0 p-2 pb-0">
+        <div className="flex h-10 items-center gap-2 px-1 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
+          <SidebarTrigger className="size-8 shrink-0 text-[#6B6B6B] hover:text-[#141414]" />
+          <span className="flex min-w-0 items-center gap-2">
             <span
               aria-hidden
-              className="flex size-6 items-center justify-center rounded-md bg-[var(--to-accent-soft)] text-[var(--to-ink)]"
+              className="flex size-6 shrink-0 items-center justify-center rounded-md bg-[var(--to-accent-soft)] text-[#141414]"
             >
               <Scale className="size-3.5" />
             </span>
-            Load-Bearing
+            <span className="truncate text-sm font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
+              Load-Bearing
+            </span>
           </span>
-          <SidebarTrigger className="text-ink-3" />
         </div>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton variant="outline" onClick={onCreate}>
-              <Plus />
-              <span>New chat</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
-        <SidebarGroup className="p-0">
-          <SidebarGroupContent>{chats}</SidebarGroupContent>
-        </SidebarGroup>
+      <SidebarContent
+        onClickCapture={closeDrawerOnPick}
+        className="gap-4 overflow-hidden p-2 group-data-[collapsible=icon]:overflow-hidden"
+      >
+        <div className="flex shrink-0 flex-col gap-1">
+          <SidebarMenu className="gap-1">
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip="New chat" onClick={onCreate} className={SIDEBAR_ROW}>
+                <Plus />
+                <span className="group-data-[collapsible=icon]:hidden">New chat</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+          {search}
+        </div>
+
+        <div className="flex min-h-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
+          <h2 className="shrink-0 px-2 pb-1 pt-1 text-xs font-normal text-[#6B6B6B]">Recents</h2>
+          <div className="min-h-0 flex-1 overflow-y-auto">{chats}</div>
+        </div>
       </SidebarContent>
 
-      <SidebarFooter>
+      <SidebarFooter className="p-2">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild>
+            <SidebarMenuButton asChild tooltip="Settings" className={SIDEBAR_ROW}>
               <a href="/settings">
                 <Settings2 />
-                <span>Settings</span>
+                <span className="group-data-[collapsible=icon]:hidden">Settings</span>
               </a>
             </SidebarMenuButton>
           </SidebarMenuItem>
