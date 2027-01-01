@@ -57,7 +57,7 @@ export async function POST(request: Request) {
       const binary = binaryKindOf(buffer);
       if (binary === "image") {
         return Response.json(
-          { error: "Images can't be read yet — attach the PDF or DOCX, or paste the text." },
+          { error: "Images can't be read here. Attach pictures in the message box instead, or paste the text." },
           { status: 422 }
         );
       }

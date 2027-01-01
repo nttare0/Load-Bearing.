@@ -176,6 +176,12 @@ export function Composer({
           // person just told the box to drop.
           if (read.aborted) return;
           for (const f of read.failed) {
+            // A PDF whose text could not be read still reached the model as a
+            // file, so it was sent; say nothing that suggests otherwise.
+            if (modelDocuments.some((doc) => doc.name === f.name)) {
+              toast.message(`${f.name} is sent as a file; its text could not be extracted.`);
+              continue;
+            }
             toast.message(
               f.reason
                 ? `Could not read ${f.name}. ${f.reason}`
