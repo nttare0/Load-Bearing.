@@ -58,3 +58,21 @@ test("an oversized text file is refused at the size limit", async () => {
   const res = await postFile("big.txt", Buffer.alloc(2_000_001, 0x61));
   assert.equal(res.status, 413);
 });
+
+test("text longer than the cap is cut and flagged as truncated", async () => {
+  const form = new FormData();
+  form.append("file", new File([new Uint8Array(Buffer.from("a".repeat(30_000), "utf8"))], "long.txt"));
+  const res = await POST(new Request("http://localhost/api/extract", { method: "POST", body: form }));
+  const body = (await res.json()) as { text?: string; truncated?: boolean };
+  assert.equal(res.status, 200);
+  assert.equal(body.text?.length, 24_000);
+  assert.equal(body.truncated, true);
+});
+
+test("short text is not flagged as truncated", async () => {
+  const form = new FormData();
+  form.append("file", new File([new Uint8Array(Buffer.from("short", "utf8"))], "short.txt"));
+  const res = await POST(new Request("http://localhost/api/extract", { method: "POST", body: form }));
+  const body = (await res.json()) as { truncated?: boolean };
+  assert.equal(body.truncated, false);
+});

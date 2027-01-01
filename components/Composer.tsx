@@ -169,12 +169,18 @@ export function Composer({
                   (pending) => onAttachProgress?.(pending.length > 0 ? pending : null),
                   signal
                 )
-              : { texts: [], attached: [], failed: [], aborted: false };
+              : { texts: [], attached: [], failed: [], truncated: [], aborted: false };
           onAttachProgress?.(null);
           // Stopped mid-read: the uploads are cancelled and the pending
           // cards cleared above. Sending anyway would fire a message the
           // person just told the box to drop.
           if (read.aborted) return;
+          // Cut text is still sent, so say what the model will not see.
+          for (const t of read.truncated) {
+            toast.message(
+              `${t.name} is longer than the limit. The model will only see the first ${t.kept.toLocaleString()} characters.`
+            );
+          }
           for (const f of read.failed) {
             // A PDF whose text could not be read still reached the model as a
             // file, so it was sent; say nothing that suggests otherwise.
