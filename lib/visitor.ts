@@ -106,7 +106,11 @@ export function credentialFrom(request: Request): {
   }
 
   if (effective === "anthropic" || effective === "gemini") {
-    return { credential: { provider: effective, key } };
+    const chosen = request.headers.get("x-llm-model")?.trim() ?? "";
+    if (chosen && (/\s/.test(chosen) || chosen.length > 120)) {
+      return { credential: null, error: "That model name looks malformed. Copy it exactly as the provider lists it." };
+    }
+    return { credential: { provider: effective, key, ...(chosen ? { model: chosen } : {}) } };
   }
 
   // OpenAI / OpenAI-compatible: resolve where this request goes. Native

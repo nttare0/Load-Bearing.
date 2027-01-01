@@ -46,7 +46,16 @@ export function MODEL(): string {
   const active = provider();
   if (active === "gemini") return geminiModel();
   if (active === "openai" || active === "openai-compatible") return openaiModel();
-  return CLAUDE_MODELS[0];
+  return claudeModels()[0];
+}
+
+/** Claude models to try in order: the visitor's chosen one first, then the deployment's list. */
+function claudeModels(): string[] {
+  const visitor = visitorCredential();
+  if (visitor?.provider === "anthropic" && visitor.model) {
+    return [visitor.model, ...CLAUDE_MODELS.filter((m) => m !== visitor.model)];
+  }
+  return [...CLAUDE_MODELS];
 }
 
 export function provider(): Provider {
@@ -136,7 +145,7 @@ export async function structuredPass<Schema extends z.ZodType>(opts: {
   const anthropic = client();
   let lastError: unknown = null;
   let prompt = opts.user;
-  const models = [...CLAUDE_MODELS];
+  const models = claudeModels();
   let model = models[0];
 
   for (let attempt = 0; attempt < attempts; attempt++) {

@@ -29,6 +29,7 @@ import {
   COMPATIBLE_PRESETS,
   EMPTY_SETTINGS,
   OPENAI_BASE_URL,
+  MODEL_CHOICES,
   OPENAI_DEFAULT_MODEL,
   checkKey,
   compatiblePresetForKey,
@@ -134,6 +135,9 @@ export function SettingsPage({
       ? draft.provider
       : inferProvider(draft.key);
   const showFamilyFields = familyChoice === "openai" || familyChoice === "openai-compatible";
+  // Anthropic and Gemini offer a fixed list of models, so they get chips; the
+  // OpenAI family takes a free-text model id instead.
+  const modelChoices = familyChoice ? MODEL_CHOICES[familyChoice] : undefined;
 
   const connectors = useConnectors({ mode, model, storage });
 
@@ -417,6 +421,34 @@ export function SettingsPage({
                                 ))}
                               </div>
                             </div>
+
+                            {modelChoices && (
+                              <div className="flex flex-wrap items-center gap-[0.25rem]" role="radiogroup" aria-label="Model">
+                                <span className="text-[0.6875rem] text-ink-3">Model</span>
+                                {["", ...modelChoices].map((choice) => {
+                                  const selected = draft.model === choice;
+                                  return (
+                                    <button
+                                      key={choice || "default"}
+                                      type="button"
+                                      role="radio"
+                                      aria-checked={selected}
+                                      onClick={() => {
+                                        setDraft((d) => ({ ...d, model: choice }));
+                                        setResult(null);
+                                      }}
+                                      className={`rounded-[var(--to-radius-pill)] border px-[0.5rem] py-[0.0625rem] font-mono text-[0.6875rem] transition-colors ${
+                                        selected
+                                          ? "border-[var(--to-border-strong)] bg-[var(--to-surface-2)] text-foreground"
+                                          : "border-[var(--to-border)] text-ink-3 hover:text-foreground"
+                                      }`}
+                                    >
+                                      {choice || `${modelChoices[0]} (default)`}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
 
                             {showFamilyFields && (
                               <div className="flex flex-col gap-[0.375rem]">
