@@ -1,6 +1,6 @@
 import { describeProvider, prose } from "@/lib/ai";
 import { GEMINI_MODELS } from "@/lib/gemini";
-import { credentialFrom, withVisitor } from "@/lib/visitor";
+import { credentialFrom, deploymentOptions, withVisitor } from "@/lib/visitor";
 import { credentialNote } from "@/lib/byok";
 import { storageMode } from "@/lib/store";
 
@@ -30,9 +30,17 @@ export async function GET(request: Request) {
       // The connectors cards read these facts off this response. Storage is
       // what the server reached, as health reports it.
       storage: await storageMode(),
-      source: credential ? "your key" : provider.ai === "configured" ? "this deployment" : "none",
+      source: credential?.deployment
+        ? "this deployment"
+        : credential
+          ? "your key"
+          : provider.ai === "configured"
+            ? "this deployment"
+            : "none",
+      // Which of the deployment's own providers a visitor can choose. Facts only.
+      deployments: deploymentOptions(),
       ...(error ? { note: error } : {}),
-      ...(credential ? { note: credentialNote(credential.provider) } : {}),
+      ...(credential && !credential.deployment ? { note: credentialNote(credential.provider) } : {}),
     });
   });
 }

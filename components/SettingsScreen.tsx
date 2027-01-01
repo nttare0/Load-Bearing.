@@ -2,7 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { SettingsPage } from "@/components/SettingsPage";
-import { EMPTY_SETTINGS, readSettings, llmHeaders, writeSettings, type LlmSettings, type LlmSettings as Settings } from "@/lib/byok";
+import {
+  EMPTY_SETTINGS,
+  readSettings,
+  llmHeaders,
+  writeSettings,
+  type LlmSettings,
+  type LlmSettings as Settings,
+  type ProviderId,
+} from "@/lib/byok";
 import { DEFAULT_EFFORT, isEffort, type Effort } from "@/lib/effort";
 
 /**
@@ -25,6 +33,9 @@ export function SettingsScreen() {
   const [mode, setMode] = useState<"demo" | "live" | null>(null);
   const [model, setModel] = useState<string | null>(null);
   const [storage, setStorage] = useState<string | null>(null);
+  const [deployments, setDeployments] = useState<
+    { provider: ProviderId; label: string; model: string; models: string[] }[]
+  >([]);
 
   useEffect(() => {
     const saved = readSettings();
@@ -42,10 +53,12 @@ export function SettingsScreen() {
         provider?: string | null;
         model?: string | null;
         storage?: string | null;
+        deployments?: { provider: ProviderId; label: string; model: string; models: string[] }[];
       }) => {
         setMode(data.ai === "configured" ? "live" : "demo");
         setModel(data.model ?? data.provider ?? null);
         setStorage(data.storage ?? null);
+        setDeployments(data.deployments ?? []);
       })
       .catch(() => setMode(null));
   }, []);
@@ -88,6 +101,7 @@ export function SettingsScreen() {
           // holding objects whose storage no longer exists.
           window.location.href = "/";
         }}
+              deployments={deployments}
       />
     </main>
   );
