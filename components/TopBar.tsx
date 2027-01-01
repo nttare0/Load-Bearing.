@@ -18,36 +18,18 @@ import { Button } from "@/components/ui/button";
  */
 export function TopBar({
   name,
-  workspaces,
-  currentId,
   chatsOpen,
   onToggleChats,
   onRename,
-  onSelect,
-  onDelete,
-  onCreate,
 }: {
   name: string;
-  workspaces: { id: string; name: string; reports: number }[];
-  currentId: string | null;
   chatsOpen: boolean;
   onToggleChats: () => void;
   onRename: (name: string) => void;
-  onSelect: (id: string) => void;
-  onDelete: (id: string) => void;
-  onCreate: () => void;
 }) {
   return (
     <div className="sticky top-0 z-20 flex h-[2.75rem] items-center gap-[0.25rem] border-b border-[var(--to-border)] bg-[var(--to-bg)]/85 px-[0.5rem] backdrop-blur-sm">
-      <ThreadTitle
-        name={name}
-        workspaces={workspaces}
-        currentId={currentId}
-        onRename={onRename}
-        onSelect={onSelect}
-        onDelete={onDelete}
-        onCreate={onCreate}
-      />
+      <ThreadTitle name={name} onRename={onRename} />
 
       <div className="ml-auto flex shrink-0 items-center gap-[0.125rem]">
         <Button
