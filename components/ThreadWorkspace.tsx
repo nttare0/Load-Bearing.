@@ -75,13 +75,13 @@ export function ThreadWorkspace({
     const firstRun = busy ? <ReasoningPanel steps={reasoning ?? []} running /> : null;
 
     return (
-      <div className="flex flex-1 flex-col justify-center gap-[2rem] pb-[4rem]">
+      <div className="flex flex-1 flex-col justify-center gap-[28px] pb-[40px]">
         <div className="flex flex-col gap-[1rem] text-center">
-          <h1 className="lb-serif text-[2rem] leading-[1.15] tracking-[-0.01em] text-ink sm:text-[2.5rem]">
+          <h1 className="font-[family-name:var(--font-heading)] text-[2.25rem] font-normal leading-[1.2] tracking-[-0.01em] text-ink">
             What would you like to test?
           </h1>
           <p className="text-[0.9375rem] leading-[1.5] text-ink-3">
-            Paste a plan to test its assumptions, or ask about this workspace.
+            Test a plan or ask anything
           </p>
         </div>
 

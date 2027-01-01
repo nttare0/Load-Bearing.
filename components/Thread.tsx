@@ -86,7 +86,7 @@ export function Thread({
               <div className="flex flex-col gap-[0.5rem]">
                 <Markdown>{message.text}</Markdown>
                 {message.sources && message.sources.length > 0 && (
-                  <ol className="flex max-w-[46rem] flex-col gap-[0.25rem] text-[0.8125rem] text-ink-2">
+                  <ol className="flex max-w-[720px] flex-col gap-[0.25rem] text-[0.8125rem] text-ink-2">
                     {message.sources.map((source) => (
                       <li key={source.id} className="truncate">
                         <a
@@ -101,7 +101,7 @@ export function Thread({
                     ))}
                   </ol>
                 )}
-                <p className="max-w-[46rem] text-[0.75rem] leading-[1.55] text-ink-3">
+                <p className="max-w-[720px] text-[0.75rem] leading-[1.55] text-ink-3">
                   {message.basis === "general"
                     ? message.searched
                       ? "Answered with web search just now — the model's knowledge plus what it found. Fresher than training, but still not checked evidence: run a claim's test to verify a claim."
@@ -123,7 +123,7 @@ export function Thread({
             )}
 
             {message.kind === "error" && (
-              <p className="max-w-[46rem] whitespace-pre-wrap text-[0.9375rem] leading-[1.6] text-ink-2">
+              <p className="max-w-[720px] whitespace-pre-wrap text-[0.9375rem] leading-[1.6] text-ink-2">
                 {message.text}
               </p>
             )}

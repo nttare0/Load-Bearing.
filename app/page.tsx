@@ -13,7 +13,6 @@ import { planForRun, previousRun, readPlans, recordRun, writePlans, type Plan } 
 import { ThreadWorkspace } from "@/components/ThreadWorkspace";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SidebarControls } from "@/components/sidebar-controls";
-import { SiteFooter } from "@/components/SiteFooter";
 import { MobileBar } from "@/components/MobileBar";
 import { WorkspaceRail } from "@/components/rail/WorkspaceRail";
 import { Button } from "@/components/ui/button";
@@ -931,7 +930,7 @@ export default function Home() {
         )}
 
         <main
-          className={`mx-auto flex w-full max-w-[46rem] flex-1 flex-col px-[1rem] ${
+          className={`mx-auto flex w-full max-w-[720px] flex-1 flex-col px-[1rem] ${
             threaded ? "pt-[1.25rem]" : "pt-[3.75rem]"
           } pb-[4.5rem] md:pb-[1.5rem]`}
         >
@@ -1020,13 +1019,6 @@ export default function Home() {
         }}
       />
 
-      {/* Both legal pages have to be reachable from the workspace, and Rare UI's
-          licence asks for a visible credit wherever its components ship. One
-          fixed line does all three, out of the way of the composer. */}
-      {/* Clears the mobile bar, which is 3rem plus the safe-area inset. */}
-      <div className="pointer-events-none fixed bottom-[calc(3.25rem+env(safe-area-inset-bottom))] right-[0.5rem] z-10 md:bottom-[0.25rem]">
-        <SiteFooter className="pointer-events-auto" />
-      </div>
           </>
         )}
       </SidebarControls>

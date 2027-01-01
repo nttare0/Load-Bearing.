@@ -524,7 +524,7 @@ function SendButton({
         // Fills in once there is something to send, so the button says
         // "ready" before it is pressed. Stop keeps the same fill.
         responding || canSend
-          ? "bg-black text-white hover:bg-black/80 dark:bg-white dark:text-black dark:hover:bg-white/85"
+          ? "bg-[var(--to-accent)] text-white hover:brightness-95 dark:text-white"
           : showMic
             ? "bg-black/5 text-black/60 hover:bg-black/10 dark:bg-white/10 dark:text-white/60 dark:hover:bg-white/15"
             : "bg-black/5 text-black/30 dark:bg-white/10 dark:text-white/30"
@@ -1105,7 +1105,7 @@ export default function AI_Prompt({
         {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/noNoninteractiveElementInteractions: drop target for files; keyboard users have the attach button */}
         <div
           className={cn(
-            "relative flex flex-col rounded-[18px] bg-white ring-1 ring-black/[0.08] dark:bg-zinc-900 dark:ring-white/10",
+            "relative flex flex-col rounded-[var(--radius-card)] bg-white ring-1 ring-black/[0.08] dark:bg-zinc-900 dark:ring-white/10",
             "shadow-[0_1px_2px_rgb(0_0_0/0.04),0_6px_20px_-10px_rgb(0_0_0/0.12)]",
             "transition-shadow duration-150 has-[textarea:focus-visible]:ring-black/20 dark:has-[textarea:focus-visible]:ring-white/25",
             isDragging && "ring-[var(--to-accent)]"
@@ -1304,7 +1304,7 @@ export default function AI_Prompt({
           <div
             aria-hidden="true"
             className={cn(
-              "pointer-events-none absolute inset-0 flex items-center justify-center rounded-[18px] border border-[var(--to-accent)] border-dashed bg-white/85 text-[var(--to-accent)] text-xs transition-opacity duration-150 dark:bg-zinc-900/85 ",
+              "pointer-events-none absolute inset-0 flex items-center justify-center rounded-[var(--radius-card)] border border-[var(--to-accent)] border-dashed bg-white/85 text-[var(--to-accent)] text-xs transition-opacity duration-150 dark:bg-zinc-900/85 ",
               isDragging ? "opacity-100" : "opacity-0"
             )}
           >

@@ -14,7 +14,7 @@ import remarkGfm from "remark-gfm";
  */
 export function Markdown({ children, className = "" }: { children: string; className?: string }) {
   return (
-    <div className={`lb-markdown max-w-[46rem] text-[0.9375rem] leading-[1.65] text-foreground ${className}`}>
+    <div className={`lb-markdown max-w-[720px] text-[0.9375rem] leading-[1.6] text-foreground ${className}`}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -32,7 +32,7 @@ export function Markdown({ children, className = "" }: { children: string; class
               href={href}
               target="_blank"
               rel="noreferrer noopener"
-              className="text-[var(--to-accent)] underline underline-offset-2"
+              className="text-foreground underline decoration-[var(--to-border-strong)] underline-offset-2 hover:decoration-foreground"
               {...props}
             />
           ),

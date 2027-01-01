@@ -124,9 +124,6 @@ export function ThreadTitle({
                     >
                       {workspace.name}
                     </span>
-                    <span className="ml-auto shrink-0 text-[0.6875rem] tabular-nums text-ink-3">
-                      {workspace.reports}
-                    </span>
                   </button>
                   {workspaces.length > 1 && (
                     <button

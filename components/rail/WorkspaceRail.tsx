@@ -9,7 +9,6 @@ import {
   groupSessions,
   hasSessionContent,
   searchSessions,
-  sessionGroup,
   type SessionListItem,
 } from "@/lib/session-list";
 
@@ -82,14 +81,6 @@ export function WorkspaceRail({
   );
   const groups = useMemo(() => groupSessions(matches.slice(0, visibleCount)), [matches, visibleCount]);
   /** Full per-group totals (the visible slice can be partial once paging kicks in). */
-  const groupCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const item of matches) {
-      const label = sessionGroup(item.workspace.updatedAt);
-      counts.set(label, (counts.get(label) ?? 0) + 1);
-    }
-    return counts;
-  }, [matches]);
   const archivedMatches = useMemo(
     () =>
       searchSessions(workspaces, debouncedQuery, true).filter(
@@ -113,7 +104,7 @@ export function WorkspaceRail({
           placeholder="Search conversations"
           aria-label="Search conversations"
           aria-keyshortcuts="Meta+K"
-          className="h-9 pl-9 pr-12 text-sm [&::-webkit-search-cancel-button]:hidden"
+          className="h-9 !border-0 bg-[var(--to-surface-2)] pl-9 pr-12 text-sm shadow-none [&::-webkit-search-cancel-button]:hidden"
         />
         {query ? (
           <button
@@ -143,11 +134,10 @@ export function WorkspaceRail({
         size="sm"
         aria-pressed={includeArchived}
         onClick={() => setIncludeArchived((value) => !value)}
-        className="w-full justify-start gap-2 text-ink-3"
+        className="h-8 w-full justify-start gap-2 px-2 text-ink-3"
       >
         <Archive aria-hidden className="size-3.5" />
         Include archived
-        {archivedMatches > 0 && <span className="ml-auto tabular-nums">{archivedMatches}</span>}
       </Button>
 
       <div className="flex flex-col">
@@ -155,7 +145,6 @@ export function WorkspaceRail({
           <h2 className="text-xs font-medium text-ink-2">
             {debouncedQuery.trim() ? "Search results" : "Recent sessions"}
           </h2>
-          <span className="text-xs tabular-nums text-ink-3">{matches.length}</span>
         </div>
 
         <ul aria-label="Conversation history" className="px-1 pb-2">
@@ -175,9 +164,6 @@ export function WorkspaceRail({
                       className={`size-3 shrink-0 transition-transform ${groupCollapsed ? "-rotate-90" : ""}`}
                     />
                     <span>{label}</span>
-                    <span className="ml-auto tabular-nums normal-case tracking-normal">
-                      {groupCounts.get(label) ?? items.length}
-                    </span>
                   </button>
                 </h3>
                 {!groupCollapsed && (

@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Info,
   KeyRound,
   LayoutGrid,
   Loader2,
@@ -63,7 +64,7 @@ import {
 
 type TestResult = { ok: boolean; line: string; detail?: string };
 
-type SectionId = "general" | "model" | "thinking" | "connectors" | "data";
+type SectionId = "general" | "model" | "thinking" | "connectors" | "data" | "about";
 
 /** The rail, in the order a person reaches for them. */
 const SECTIONS: { id: SectionId; label: string; icon: LucideIcon }[] = [
@@ -72,6 +73,7 @@ const SECTIONS: { id: SectionId; label: string; icon: LucideIcon }[] = [
   { id: "thinking", label: "Thinking", icon: Brain },
   { id: "connectors", label: "Connectors", icon: LayoutGrid },
   { id: "data", label: "Your data", icon: Trash2 },
+  { id: "about", label: "About", icon: Info },
 ];
 
 export function SettingsPage({
@@ -273,44 +275,18 @@ export function SettingsPage({
             <section hidden={section !== "general"} aria-label="General">
               <PanelHeading
                 title="General"
-                sub="What this app is using right now. Nothing here is a control — the rail's other entries are where things change."
+                sub="What this app is using right now."
               />
+              <div className="mb-[8px] text-[0.75rem] text-ink-3">4/4 set</div>
               <section
                 aria-label="Currently in use"
-                className="grid grid-cols-2 gap-px overflow-hidden rounded-[0.625rem] border border-[var(--to-border)] bg-[var(--to-border)]"
+                className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-card)] border border-[var(--to-border)] bg-[var(--to-border)]"
               >
                 <Fact label="Model" value={model ? prettyModel(model) : "none"} tone={mode === "live" ? "ok" : "off"} />
                         <Fact label="Key" value={usingOwnKey ? maskKey(settings.key) : mode === "live" ? "this deployment's" : "none"} tone={usingOwnKey || mode === "live" ? "ok" : "off"} mono={usingOwnKey} />
                         <Fact label="Thinking" value={THINKING[thinking].label} tone="ok" />
                         <Fact label="Work is kept" value={storage === "supabase" ? "in the cloud" : "in this browser"} tone="ok" />
               </section>
-              <p className="mt-[1rem] text-[0.8125rem] leading-[1.55] text-ink-3">
-                Change the key under{" "}
-                <button
-                  type="button"
-                  onClick={() => setSection("model")}
-                  className="font-medium text-ink-2 underline-offset-2 hover:text-foreground hover:underline"
-                >
-                  Your model
-                </button>
-                , pick how hard it thinks under{" "}
-                <button
-                  type="button"
-                  onClick={() => setSection("thinking")}
-                  className="font-medium text-ink-2 underline-offset-2 hover:text-foreground hover:underline"
-                >
-                  Thinking
-                </button>
-                , and see what this deployment is wired to under{" "}
-                <button
-                  type="button"
-                  onClick={() => setSection("connectors")}
-                  className="font-medium text-ink-2 underline-offset-2 hover:text-foreground hover:underline"
-                >
-                  Connectors
-                </button>
-                .
-              </p>
             </section>
 
             <section hidden={section !== "model"} aria-label="Your model">
@@ -391,7 +367,6 @@ export function SettingsPage({
 
                               {draft.key.trim() && checked.ok && (
                                 <p className="flex items-center gap-[0.3125rem] text-[0.75rem] text-ink-3">
-                                  <Check aria-hidden className="size-3.5 shrink-0 text-[var(--to-success)]" />
                                   {(() => {
                                     const preset =
                                       checked.provider === "openai-compatible"
@@ -566,11 +541,7 @@ export function SettingsPage({
                                 disabled={testing || !checked.ok}
                                 className="flex items-center gap-[0.25rem] rounded-[0.375rem] border border-[var(--to-border)] px-[0.625rem] py-[0.25rem] text-[0.75rem] text-ink-2 hover:border-[var(--to-border-strong)] hover:text-foreground disabled:opacity-50"
                               >
-                                {testing ? (
-                                  <Loader2 aria-hidden className="size-3.5 animate-spin" />
-                                ) : (
-                                  <Check aria-hidden className="size-3.5" />
-                                )}
+                                {testing && <Loader2 aria-hidden className="size-3.5 animate-spin" />}
                                 {testing ? "Testing…" : "Test this key"}
                               </button>
 
@@ -580,7 +551,6 @@ export function SettingsPage({
                                 disabled={!dirty || (Boolean(draft.key.trim()) && !checked.ok)}
                                 className="flex items-center gap-[0.25rem] rounded-[0.375rem] border border-[var(--to-border-strong)] bg-[var(--to-surface-2)] px-[0.625rem] py-[0.25rem] text-[0.75rem] text-foreground hover:border-[var(--to-border-strong)] disabled:opacity-50"
                               >
-                                {saved && <Check aria-hidden className="size-3.5" />}
                                 {saved ? "Saved" : "Use this key"}
                               </button>
 
@@ -722,6 +692,32 @@ export function SettingsPage({
                               </span>
                             </div>
               </div>
+            </section>
+
+            <section hidden={section !== "about"} aria-label="About">
+              <PanelHeading title="About" sub="Load-Bearing finds the assumptions a plan rests on." />
+              <ul className="flex flex-col gap-[8px] text-[0.9375rem]">
+                <li>
+                  <a href="/terms" className="inline-flex items-center gap-[8px] text-foreground underline decoration-[var(--to-border-strong)] underline-offset-2 hover:decoration-foreground">
+                    Terms
+                  </a>
+                </li>
+                <li>
+                  <a href="/privacy" className="inline-flex items-center gap-[8px] text-foreground underline decoration-[var(--to-border-strong)] underline-offset-2 hover:decoration-foreground">
+                    Privacy
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://www.rareui.com"
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="inline-flex items-center gap-[8px] text-ink-2 underline decoration-[var(--to-border-strong)] underline-offset-2 hover:decoration-foreground"
+                  >
+                    Components from Rare UI
+                  </a>
+                </li>
+              </ul>
             </section>
           </div>
         </div>
