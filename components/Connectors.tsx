@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, CircleCheck, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { markFor, markForProvider, type MarkName } from "@/components/icons/marks";
 
 /**
@@ -85,23 +85,20 @@ export function ConnectorCards({
                   <span className="flex size-5 items-center justify-center text-ink-2">
                     <Mark size={18} />
                   </span>
-                  {connector.on ? (
-                    <CircleCheck
-                      aria-label={`${connector.label} connected`}
-                      className="size-[1.125rem] shrink-0 text-[var(--to-success)]"
-                    />
-                  ) : (
-                    <span
-                      aria-label={`${connector.label} not connected`}
-                      className="mt-[0.3125rem] size-[0.375rem] shrink-0 rounded-full border border-[var(--to-border-strong)]"
-                    />
-                  )}
+                  {/* A filled dot when connected, a hollow one when not. A dot
+                      says the state without a second mark beside the name. */}
+                  <span
+                    role="img"
+                    aria-label={`${connector.label} ${connector.on ? "connected" : "not connected"}`}
+                    className={`mt-[0.5rem] size-2 shrink-0 rounded-full ${
+                      connector.on
+                        ? "bg-[var(--to-success)]"
+                        : "border border-[var(--to-border-strong)]"
+                    }`}
+                  />
                 </div>
                 <p className="flex items-center gap-[0.25rem] text-[0.9375rem] font-medium text-foreground">
                   {connector.label}
-                  {connector.on && (
-                    <Check aria-hidden className="size-3 shrink-0 text-[var(--to-success)]" />
-                  )}
                 </p>
                 <p className="text-[0.8125rem] leading-[1.45] text-ink-3">{connector.detail}</p>
               </div>

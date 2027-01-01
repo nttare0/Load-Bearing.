@@ -63,9 +63,9 @@ export function ThreadWorkspace({
    *
    * That is the distinction the sidebar draws, and it has to hold here too: New
    * chat is a verb that opens this canvas, and this canvas stays "new" until
-   * something is sent. The heading says so in the first line — `New chat` above
-   * `What would you like to test?` — rather than leaving a person to work out
-   * whether the blank column is a chat they already made or one they have not.
+   * something is sent. The top bar and the sidebar already say which chat is
+   * open, so the empty state itself is only a heading, a line, the box and
+   * three ways in.
    */
   const empty = workspace.messages.length === 0;
 
@@ -75,28 +75,18 @@ export function ThreadWorkspace({
     const firstRun = busy ? <ReasoningPanel steps={reasoning ?? []} running /> : null;
 
     return (
-      <div className="flex flex-1 flex-col justify-center gap-[1.5rem] pb-[3rem]">
-        <div className="flex flex-col gap-[0.5rem]">
-          {/* The label, not a heading: it marks the state this canvas is in. */}
-          <p className="text-center text-[0.6875rem] uppercase tracking-[0.08em] text-ink-3">
-            New chat · its own workspace
-          </p>
-          <h1 className="lb-serif text-center text-[2rem] leading-[1.1] tracking-[-0.01em] text-ink sm:text-[2.5rem]">
-            What would you like to do?
+      <div className="flex flex-1 flex-col justify-center gap-[28px] pb-[40px]">
+        <div className="flex flex-col gap-[1rem] text-center">
+          <h1 className="font-[family-name:var(--font-heading)] text-[2.25rem] font-normal leading-[1.2] tracking-[-0.01em] text-ink">
+            What would you like to test?
           </h1>
-          {/* One sentence. It used to be two paragraphs plus a badge legend plus
-              a note on how naming works — all of it explaining the empty state
-              instead of leaving room for the thing you came to paste. The
-              placeholder in the box already says what to do. */}
-          <p className="mx-auto max-w-[32rem] text-center text-[0.875rem] leading-[1.55] text-ink-3">
-            Paste a plan to test the assumptions it rests on, ask what this workspace
-            already knows — one box
-            decides which.
+          <p className="text-[0.9375rem] leading-[1.5] text-ink-3">
+            Test a plan or ask anything
           </p>
         </div>
 
-        {/* No key: say so where it cannot be missed, and say exactly what that
-            means — the report you get is a worked example, not your plan. */}
+        {/* No key: say so where it cannot be missed. The report it produces
+            looks exactly like a real one, so this stays on the empty state. */}
         {demo && <DemoNotice className="mx-auto max-w-[42rem]" />}
 
         {firstRun && <div className="mx-auto w-full max-w-[42rem]">{firstRun}</div>}
@@ -104,21 +94,19 @@ export function ThreadWorkspace({
         <div className="mx-auto w-full max-w-[42rem]">{composer}</div>
 
         {onExample && (
-          <div className="mx-auto flex w-full max-w-[42rem] flex-wrap items-center justify-center gap-[0.375rem]">
-            <span className="text-[0.75rem] text-ink-3">Or start from</span>
-            {EXAMPLES.map((example) => (
+          <div className="mx-auto flex w-full max-w-[42rem] flex-wrap justify-center gap-[0.5rem]">
+            {EXAMPLES.slice(0, 3).map((example) => (
               <button
                 key={example.label}
                 type="button"
                 onClick={() => onExample(example.text)}
-                className="rounded-[var(--to-radius-pill)] border border-[var(--to-border)] px-[0.625rem] py-[0.1875rem] text-[0.75rem] text-ink-2 hover:border-[var(--to-border-strong)] hover:text-foreground"
+                className="rounded-[var(--to-radius-pill)] border border-[var(--to-border)] px-[1rem] py-[0.5rem] text-[0.875rem] text-ink-2 transition-colors hover:border-[var(--to-accent)] hover:text-foreground"
               >
                 {example.label}
               </button>
             ))}
           </div>
         )}
-
       </div>
     );
   }

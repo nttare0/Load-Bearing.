@@ -11,10 +11,8 @@ import { assignKeys } from "@/lib/diff";
 import type { ReasonStep } from "@/lib/reasoning";
 import { planForRun, previousRun, readPlans, recordRun, writePlans, type Plan } from "@/lib/plans";
 import { ThreadWorkspace } from "@/components/ThreadWorkspace";
-import { SidePanel } from "@/components/SidePanel";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SidebarControls } from "@/components/sidebar-controls";
-import { SiteFooter } from "@/components/SiteFooter";
 import { MobileBar } from "@/components/MobileBar";
 import { WorkspaceRail } from "@/components/rail/WorkspaceRail";
 import { Button } from "@/components/ui/button";
@@ -27,7 +25,6 @@ import {
   type LlmSettings,
 } from "@/lib/byok";
 import { BeamToggle } from "@/components/BeamToggle";
-import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import type { PendingAttachment } from "@/lib/read-files";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import type { Analysis } from "@/lib/schema";
@@ -69,7 +66,6 @@ function reportsOf(workspace: Workspace, analyses: Record<string, Analysis>): An
     .filter((a): a is Analysis => Boolean(a));
 }
 const LS_RAIL = "load-bearing:rail-open";
-const LS_PANEL = "load-bearing:panel-open";
 const LS_THINKING = "load-bearing:thinking";
 
 /**
@@ -107,9 +103,7 @@ export default function Home() {
   const [writeFailure, setWriteFailure] = useState<WriteFailure | null>(null);
   /** The session history and workspace panels collapse independently. */
   const [leftOpen, setLeftOpen] = useState(true);
-  const [panelOpen, setPanelOpen] = useState(true);
   /** Below `xl` the panel is a drawer: starts closed, and is not remembered. */
-  const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   /** Files mid-read at send time, drawn above the composer until their text lands. */
   const [pendingFiles, setPendingFiles] = useState<PendingAttachment[] | null>(null);
   const [thinking, setThinking] = useState<Effort>(DEFAULT_EFFORT);
@@ -146,7 +140,6 @@ export default function Home() {
       const stored = localStorage.getItem(LS_ANALYSES);
       if (stored) setAnalyses(JSON.parse(stored) as Record<string, Analysis>);
       setLeftOpen(localStorage.getItem(LS_RAIL) !== "0");
-      setPanelOpen(localStorage.getItem(LS_PANEL) !== "0");
       setLlm(readSettings());
       const savedThinking = localStorage.getItem(LS_THINKING);
       if (savedThinking === "quick" || savedThinking === "think" || savedThinking === "deep") {
@@ -846,26 +839,6 @@ export default function Home() {
     }
   }, []);
 
-  /**
-   * The right-hand panel, remembered like the chat list: hidden stays hidden.
-   * Below `xl` the same button drives the drawer instead — neither persisted
-   * nor sticky, because opening the panel on a phone must not change what a
-   * wide screen remembers.
-   */
-  const togglePanel = useCallback(() => {
-    if (typeof window !== "undefined" && !window.matchMedia("(min-width: 1280px)").matches) {
-      setMobilePanelOpen((open) => !open);
-      return;
-    }
-    setPanelOpen((open) => {
-      try {
-        localStorage.setItem(LS_PANEL, open ? "0" : "1");
-      } catch {
-        // Not worth reporting.
-      }
-      return !open;
-    });
-  }, []);
 
 
   const threaded = Boolean(current && current.messages.length > 0);
@@ -878,10 +851,8 @@ export default function Home() {
       onSend={(text, keep, effort, files) => send(text, keep, effort ?? thinking, files)}
       busy={busy}
       aiMode={mode}
-      workspaceName={currentTitle}
       keep={keep}
       onKeepChange={setKeep}
-      recent={current ? reportsOf(current, analyses).map((a) => ({ id: a.id, title: a.title })) : []}
       stage={stage}
       draft={draftPlan}
       thinking={thinking}
@@ -936,9 +907,6 @@ export default function Home() {
             currentId={currentId}
             chatsOpen={chats.isOpen}
             onToggleChats={chats.toggle}
-            panelOpen={panelOpen}
-            mobilePanelOpen={mobilePanelOpen}
-            onTogglePanel={togglePanel}
             onRename={rename}
             onSelect={select}
             onDelete={remove}
@@ -956,24 +924,13 @@ export default function Home() {
               <span />
             )}
             <span className="pointer-events-auto ml-auto flex items-center gap-1">
-              <button
-                type="button"
-                onClick={togglePanel}
-                aria-label={panelOpen || mobilePanelOpen ? "Hide the side panel" : "Show the side panel"}
-                aria-expanded={panelOpen || mobilePanelOpen}
-                title={panelOpen || mobilePanelOpen ? "Hide side panel" : "Show side panel"}
-                className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--to-border)] px-2.5 py-1 text-xs font-medium shadow-sm transition-colors ${panelOpen || mobilePanelOpen ? "bg-[var(--to-accent-soft)] text-[var(--to-ink)]" : "bg-[var(--to-surface)] text-[var(--to-ink-2)] hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"}`}
-              >
-                {panelOpen || mobilePanelOpen ? <PanelRightClose size={14} aria-hidden /> : <PanelRightOpen size={14} aria-hidden />}
-                Panel
-              </button>
               <BeamToggle />
             </span>
           </div>
         )}
 
         <main
-          className={`mx-auto flex w-full max-w-[46rem] flex-1 flex-col px-[1rem] ${
+          className={`mx-auto flex w-full max-w-[720px] flex-1 flex-col px-[1rem] ${
             threaded ? "pt-[1.25rem]" : "pt-[3.75rem]"
           } pb-[4.5rem] md:pb-[1.5rem]`}
         >
@@ -1048,18 +1005,6 @@ export default function Home() {
         </main>
       </div>
 
-      {/* The right-hand panel: this repo's pull requests and this deployment's
-          health, beside the thread on wide screens and as a drawer below xl. */}
-      {(panelOpen || mobilePanelOpen) && (
-        <SidePanel
-          reports={reportsOf(current, analyses).length}
-          plans={plans.length}
-          messages={current.messages.length}
-          onHide={togglePanel}
-          mobileOpen={mobilePanelOpen}
-          onCloseMobile={() => setMobilePanelOpen(false)}
-        />
-      )}
       </div>
 
       {/* Below 768px the sidebar is hidden, so these controls move to the
@@ -1074,17 +1019,6 @@ export default function Home() {
         }}
       />
 
-      {/* Both legal pages have to be reachable from the workspace, and Rare UI's
-          licence asks for a visible credit wherever its components ship. One
-          fixed line does all three, out of the way of the composer. */}
-      {/* Clears the mobile bar, which is 3rem plus the safe-area inset. */}
-      <div
-        className={`pointer-events-none fixed bottom-[calc(3.25rem+env(safe-area-inset-bottom))] right-[0.5rem] z-10 md:bottom-[0.25rem] ${
-          panelOpen ? "xl:right-[16.25rem]" : ""
-        }`}
-      >
-        <SiteFooter className="pointer-events-auto" />
-      </div>
           </>
         )}
       </SidebarControls>

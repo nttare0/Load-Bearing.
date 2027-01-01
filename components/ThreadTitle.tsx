@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Plus, Trash2 } from "lucide-react";
 
 /**
  * The thread's name, top-left, as a control rather than a heading.
@@ -119,17 +119,10 @@ export function ThreadTitle({
                     }}
                     className="flex min-w-0 flex-1 items-center gap-[0.375rem] px-[0.5rem] py-[0.3125rem] text-left hover:bg-[var(--to-surface-2)]"
                   >
-                    <Check
-                      aria-hidden
-                      className={`size-3 shrink-0 ${active ? "text-foreground" : "text-transparent"}`}
-                    />
                     <span
-                      className={`min-w-0 truncate text-[0.8125rem] ${active ? "text-foreground" : "text-ink-2"}`}
+                      className={`min-w-0 truncate text-[0.8125rem] ${active ? "font-medium text-foreground" : "text-ink-2"}`}
                     >
                       {workspace.name}
-                    </span>
-                    <span className="ml-auto shrink-0 text-[0.6875rem] tabular-nums text-ink-3">
-                      {workspace.reports}
                     </span>
                   </button>
                   {workspaces.length > 1 && (

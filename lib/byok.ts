@@ -73,6 +73,7 @@ export const COMPATIBLE_PRESETS: CompatiblePreset[] = [
   { id: "groq", label: "Groq", baseUrl: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile" },
   { id: "xai", label: "xAI", baseUrl: "https://api.x.ai/v1", model: "grok-4" },
   { id: "mistral", label: "Mistral", baseUrl: "https://api.mistral.ai/v1", model: "mistral-small-latest" },
+  { id: "nvidia", label: "NVIDIA NIM", baseUrl: "https://integrate.api.nvidia.com/v1", model: "meta/llama-3.3-70b-instruct" },
 ];
 
 export function providerLabel(provider: ProviderId): string {
@@ -146,6 +147,8 @@ export function compatiblePresetForKey(key: string): CompatiblePreset | null {
   if (/^sk-[0-9a-f]{32}$/i.test(trimmed)) return COMPATIBLE_PRESETS[1];
   if (trimmed.startsWith("gsk_")) return COMPATIBLE_PRESETS[2];
   if (trimmed.startsWith("xai-")) return COMPATIBLE_PRESETS[3];
+  // NVIDIA NIM keys are account-scoped and carry the nvapi- prefix.
+  if (trimmed.startsWith("nvapi-")) return COMPATIBLE_PRESETS[5];
   return null;
 }
 

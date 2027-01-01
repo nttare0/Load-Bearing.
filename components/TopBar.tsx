@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelRightClose, PanelRightOpen, PanelsTopLeft } from "lucide-react";
+import { PanelsTopLeft } from "lucide-react";
 import { ThreadTitle } from "@/components/ThreadTitle";
 import { Button } from "@/components/ui/button";
 
@@ -22,9 +22,6 @@ export function TopBar({
   currentId,
   chatsOpen,
   onToggleChats,
-  panelOpen,
-  mobilePanelOpen,
-  onTogglePanel,
   onRename,
   onSelect,
   onDelete,
@@ -35,10 +32,6 @@ export function TopBar({
   currentId: string | null;
   chatsOpen: boolean;
   onToggleChats: () => void;
-  panelOpen: boolean;
-  /** Below `xl`: whether the drawer is open (the desktop column uses `panelOpen`). */
-  mobilePanelOpen: boolean;
-  onTogglePanel: () => void;
   onRename: (name: string) => void;
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
@@ -67,17 +60,6 @@ export function TopBar({
         >
           <PanelsTopLeft className="size-4" />
         </Button>
-        <button
-          type="button"
-          onClick={onTogglePanel}
-          aria-label={panelOpen || mobilePanelOpen ? "Hide the side panel" : "Show the side panel"}
-          aria-expanded={panelOpen || mobilePanelOpen}
-          title={panelOpen || mobilePanelOpen ? "Hide side panel" : "Show side panel"}
-          className={`inline-flex size-8 items-center justify-center gap-1.5 rounded-full border border-[var(--to-border)] shadow-sm transition-colors xl:size-auto xl:px-2.5 xl:py-1 xl:text-xs xl:font-medium ${panelOpen || mobilePanelOpen ? "bg-[var(--to-accent-soft)] text-[var(--to-ink)]" : "bg-[var(--to-surface)] text-[var(--to-ink-2)] hover:bg-[var(--to-surface-2)] hover:text-[var(--to-ink)]"}`}
-        >
-          {panelOpen || mobilePanelOpen ? <PanelRightClose size={14} aria-hidden /> : <PanelRightOpen size={14} aria-hidden />}
-          <span className="hidden xl:inline">Panel</span>
-        </button>
       </div>
     </div>
   );

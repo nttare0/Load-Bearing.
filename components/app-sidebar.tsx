@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { FileText, Plus, Scale, Settings2 } from "lucide-react";
+import { Plus, Scale, Settings2 } from "lucide-react";
 
 import {
   Sidebar,
@@ -19,8 +19,8 @@ import {
 
 /**
  * The sidebar, laid out like a chat app's: the brand and collapse control at
- * the top, a new-chat action, the saved chats in date groups, and the
- * settings and legal pages at the foot.
+ * the top, a new-chat action, the saved chats in date groups, and settings at
+ * the foot. The legal links live in the site footer only, so they appear once.
  *
  * Every item is backed by something in this app. The chat list is passed in
  * (the page owns the saved sessions); the rest is fixed.
@@ -77,14 +77,6 @@ export function AppSidebar({
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-        <div className="flex flex-wrap gap-x-3 gap-y-1 px-2 pt-2 text-xs text-ink-3">
-          <a href="/terms" className="inline-flex items-center gap-1 hover:text-ink">
-            <Scale aria-hidden className="size-3" /> Terms
-          </a>
-          <a href="/privacy" className="inline-flex items-center gap-1 hover:text-ink">
-            <FileText aria-hidden className="size-3" /> Privacy
-          </a>
-        </div>
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

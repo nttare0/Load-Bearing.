@@ -27,7 +27,7 @@ export function SessionRow({
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(item.title);
   const menu = useRef<HTMLDetailsElement>(null);
-  const { workspace, title, messages, reports } = item;
+  const { workspace, title, reports } = item;
   const archived = Boolean(workspace.archivedAt);
 
   const commitRename = (event: FormEvent<HTMLFormElement>) => {
@@ -40,37 +40,21 @@ export function SessionRow({
   };
 
   return (
-    <li className="group/session border-b border-[var(--to-border)]/70 last:border-0">
-      <div className={`flex items-start gap-1 px-2 py-1.5 ${active ? "bg-[var(--to-surface-2)]" : "hover:bg-[var(--to-surface-2)]"}`}>
+    <li className="group/session">
+      <div className={`flex h-9 items-center gap-1 px-2 ${active ? "bg-[var(--to-surface-2)]" : "hover:bg-[var(--to-surface-2)]"}`}>
         <button
           type="button"
           onClick={onSelect}
           aria-current={active ? "page" : undefined}
-          className="min-w-0 flex-1 rounded-sm px-1 py-0.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--to-accent)]"
+          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-[var(--to-radius-sm)] px-1 text-left"
         >
-          <span className="flex min-w-0 items-center gap-1.5">
-            {active && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-[var(--to-accent)]" />}
-            <span className={`truncate text-[0.8125rem] ${active ? "font-medium text-foreground" : "text-ink-2"}`}>
-              {title}
-            </span>
+          <span className={`min-w-0 flex-1 truncate text-[0.8125rem] ${active ? "font-medium text-foreground" : "text-ink-2"}`}>
+            {title}
           </span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 pl-3 text-[0.6875rem] text-ink-3">
-            {messages > 0 && (
-              <span>
-                {messages} {messages === 1 ? "message" : "messages"}
-              </span>
-            )}
-            {reports > 0 && (
-              <span>
-                {messages > 0 ? "· " : ""}
-                {reports} {reports === 1 ? "report" : "reports"}
-              </span>
-            )}
-            {archived && <span className="rounded-sm border border-[var(--to-border)] px-1">Archived</span>}
-            <time dateTime={workspace.updatedAt} suppressHydrationWarning>
-              {formatSessionTime(workspace.updatedAt)}
-            </time>
-          </span>
+          {archived && <span className="shrink-0 text-[0.6875rem] text-ink-3">Archived</span>}
+          <time dateTime={workspace.updatedAt} suppressHydrationWarning className="shrink-0 text-[0.6875rem] text-ink-3">
+            {formatSessionTime(workspace.updatedAt)}
+          </time>
         </button>
 
         <details ref={menu} className="relative shrink-0">
