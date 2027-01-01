@@ -1,15 +1,15 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
-import { Archive, MoreHorizontal, RotateCcw } from "lucide-react";
-import { DeleteButton } from "@/components/rare/delete-button";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Archive, ArchiveRestore, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { SessionListItem } from "@/lib/session-list";
 
 /**
  * One chat: its title on a single truncated line, and a ⋯ menu that appears
- * on hover or focus (and always on touch screens). Nothing else is shown.
+ * on hover or focus (and always on touch screens). Delete is two steps inside
+ * the menu, so one slip can't remove a chat.
  */
 export function SessionRow({
   item,
@@ -30,9 +30,38 @@ export function SessionRow({
 }) {
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(item.title);
-  const menu = useRef<HTMLDetailsElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const { workspace, title, reports } = item;
   const archived = Boolean(workspace.archivedAt);
+
+  // Close the menu on Escape or a click elsewhere; closing also resets the
+  // delete confirmation, so it never reopens already armed.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = () => {
+      setMenuOpen(false);
+      setConfirming(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    const onDown = (event: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) close();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onDown);
+    };
+  }, [menuOpen]);
+
+  const closeMenu = () => {
+    setMenuOpen(false);
+    setConfirming(false);
+  };
 
   const commitRename = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -40,12 +69,16 @@ export function SessionRow({
     if (!next) return;
     onRename(next);
     setRenaming(false);
-    menu.current?.removeAttribute("open");
   };
+
+  const deleteLabel = reports > 0
+    ? `Delete this chat and its ${reports === 1 ? "report" : `${reports} reports`}?`
+    : "Delete this chat?";
 
   return (
     <li className="group/session">
       <div
+        ref={rootRef}
         className={`group/row relative flex h-9 items-center gap-1 rounded-[8px] px-2 transition-colors ${
           active ? "bg-[rgba(0,0,0,0.06)]" : "hover:bg-[rgba(0,0,0,0.04)]"
         }`}
@@ -60,49 +93,85 @@ export function SessionRow({
           <span className={`block min-w-0 truncate ${archived ? "text-[#6B6B6B]" : "text-[#141414]"}`}>{title}</span>
         </button>
 
-        <details ref={menu} className="relative shrink-0">
-          <summary
+        <button
+          type="button"
+          aria-label={`Actions for ${title}`}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onClick={() => {
+            setConfirming(false);
+            setMenuOpen((value) => !value);
+          }}
+          className={`flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#6B6B6B] transition-opacity hover:bg-[rgba(0,0,0,0.06)] hover:text-[#141414] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] pointer-coarse:opacity-100 ${
+            menuOpen ? "bg-[rgba(0,0,0,0.06)] text-[#141414] opacity-100" : "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
+          }`}
+        >
+          <MoreHorizontal aria-hidden className="size-[18px]" />
+        </button>
+
+        {menuOpen && (
+          <div
+            role="menu"
             aria-label={`Actions for ${title}`}
-            title={`Actions for ${title}`}
-            className="flex size-7 cursor-pointer list-none items-center justify-center rounded-md text-[#6B6B6B] opacity-0 transition-opacity hover:bg-[rgba(0,0,0,0.06)] hover:text-[#141414] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] group-hover/row:opacity-100 group-focus-within/row:opacity-100 group-has-[[open]]/row:opacity-100 pointer-coarse:opacity-100 [&::-webkit-details-marker]:hidden"
+            className="absolute right-0 top-full z-30 mt-1 w-52 rounded-xl border border-[rgba(0,0,0,0.08)] bg-[#FAF9F7] p-1.5 text-[#141414] shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
           >
-            <MoreHorizontal aria-hidden className="size-[18px]" />
-          </summary>
-          <div className="absolute right-0 top-full z-30 mt-1 w-40 rounded-lg border border-[rgba(0,0,0,0.08)] bg-[#FAF9F7] p-1 shadow-sm">
-            <button
-              type="button"
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-[#141414] hover:bg-[rgba(0,0,0,0.04)]"
+            <MenuItem
+              icon={<Pencil aria-hidden className="size-[18px]" />}
               onClick={() => {
+                closeMenu();
                 setDraft(title);
                 setRenaming(true);
               }}
             >
               Rename
-            </button>
-            <button
-              type="button"
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-[#141414] hover:bg-[rgba(0,0,0,0.04)]"
-              onClick={() => (archived ? onRestore() : onArchive())}
+            </MenuItem>
+            <MenuItem
+              icon={archived ? <ArchiveRestore aria-hidden className="size-[18px]" /> : <Archive aria-hidden className="size-[18px]" />}
+              onClick={() => {
+                closeMenu();
+                if (archived) onRestore();
+                else onArchive();
+              }}
             >
-              {archived ? <RotateCcw aria-hidden className="size-[18px]" /> : <Archive aria-hidden className="size-[18px]" />}
               {archived ? "Restore" : "Archive"}
-            </button>
-            {/* The one delete control for the row: hold to delete, the same
-                control the Report header uses. No second button. */}
-            <div className="mt-1 flex items-center justify-end border-t border-[rgba(0,0,0,0.08)] px-1 pt-1.5">
-              <DeleteButton
-                tile={28}
-                className="rounded-md"
-                triggerLabel={`Delete ${title}${reports > 0 ? ` and its ${reports === 1 ? "report" : `${reports} reports`}` : ""}`}
-                onConfirm={onDelete}
-                onCancel={() => {
-                  // Focus returns to the row's actions, not the page.
-                  menu.current?.querySelector("summary")?.focus();
-                }}
-              />
-            </div>
+            </MenuItem>
+
+            <div role="separator" className="my-1 h-px bg-[rgba(0,0,0,0.08)]" />
+
+            {confirming ? (
+              <div className="flex flex-col gap-1.5 px-2 pb-1 pt-1.5">
+                <span className="text-sm leading-snug text-[#141414]">{deleteLabel}</span>
+                <div className="flex justify-end gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setConfirming(false)}
+                    className="h-7 rounded-md px-2 text-sm text-[#6B6B6B] hover:bg-[rgba(0,0,0,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeMenu();
+                      onDelete();
+                    }}
+                    className="h-7 rounded-md px-2 text-sm font-medium text-[var(--to-danger)] hover:bg-[rgba(0,0,0,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <MenuItem
+                danger
+                icon={<Trash2 aria-hidden className="size-[18px]" />}
+                onClick={() => setConfirming(true)}
+              >
+                Delete
+              </MenuItem>
+            )}
           </div>
-        </details>
+        )}
       </div>
 
       {renaming && (
@@ -113,6 +182,9 @@ export function SessionRow({
             value={draft}
             maxLength={80}
             onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setRenaming(false);
+            }}
             className="h-8 min-w-0 text-xs"
           />
           <Button type="submit" size="sm" className="h-8 px-2 text-xs">Save</Button>
@@ -122,5 +194,31 @@ export function SessionRow({
         </form>
       )}
     </li>
+  );
+}
+
+function MenuItem({
+  icon,
+  children,
+  onClick,
+  danger = false,
+}: {
+  icon: ReactNode;
+  children: ReactNode;
+  onClick: () => void;
+  danger?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm hover:bg-[rgba(0,0,0,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] ${
+        danger ? "text-[var(--to-danger)]" : "text-[#141414]"
+      }`}
+    >
+      {icon}
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+    </button>
   );
 }
