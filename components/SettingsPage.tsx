@@ -805,6 +805,7 @@ function KeyLinks() {
     { label: "Anthropic API keys", href: "https://console.anthropic.com/settings/keys" },
     { label: "OpenAI API keys", href: "https://platform.openai.com/api-keys" },
     { label: "OpenRouter keys", href: "https://openrouter.ai/keys" },
+    { label: "NVIDIA API keys", href: "https://build.nvidia.com/settings/api-keys" },
   ];
   return (
     <ul className="flex flex-wrap gap-x-[0.75rem] gap-y-[0.125rem]">

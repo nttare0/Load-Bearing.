@@ -115,6 +115,17 @@ test("known compatible services are detected from their key shape, preset includ
   if (groq.ok) assert.equal(groq.credential.baseUrl, "https://api.groq.com/openai/v1");
 });
 
+test("an NVIDIA NIM key is detected from its nvapi- prefix and gets the NIM endpoint", () => {
+  const nvidia = "nvapi-" + "x".repeat(40);
+  assert.equal(inferProvider(nvidia), "openai-compatible");
+  const checked = checkKey({ ...EMPTY_SETTINGS, key: nvidia });
+  assert.equal(checked.ok, true);
+  if (checked.ok) {
+    assert.equal(checked.credential.baseUrl, "https://integrate.api.nvidia.com/v1");
+    assert.equal(checked.credential.model, "meta/llama-3.3-70b-instruct");
+  }
+});
+
 test("an unrecognised compatible key must name its base URL and model", () => {
   const bare = checkKey({ ...EMPTY_SETTINGS, key: UNKNOWN_SK, provider: "openai-compatible" });
   assert.equal(bare.ok, false);
