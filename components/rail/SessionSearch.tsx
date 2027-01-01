@@ -23,6 +23,7 @@ export function SessionSearch({
   onRename,
   onArchive,
   onRestore,
+  onPromote,
 }: {
   workspaces: SessionListItem[];
   currentId: string | null;
@@ -31,6 +32,7 @@ export function SessionSearch({
   onRename: (id: string, name: string) => void;
   onArchive: (id: string) => void;
   onRestore: (id: string) => void;
+  onPromote?: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -181,6 +183,8 @@ export function SessionSearch({
                   onArchive={() => onArchive(item.workspace.id)}
                   onRestore={() => onRestore(item.workspace.id)}
                   onDelete={() => onDelete(item.workspace.id)}
+                  onPromote={onPromote ? () => onPromote(item.workspace.id) : undefined}
+                  branch={Boolean(item.workspace.parentId)}
                 />
               ))}
 

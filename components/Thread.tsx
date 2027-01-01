@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, type ReactNode } from "react";
-import { FlaskConical, Sparkles } from "lucide-react";
+import { FlaskConical, GitBranch, Sparkles } from "lucide-react";
 import AIAttachment from "@/components/ai-attachment";
 import { CollapsibleRow } from "@/components/CollapsibleRow";
 import { Markdown } from "@/components/Markdown";
@@ -38,6 +38,7 @@ export function Thread({
   onOutcome,
   onDeleteReport,
   onRerun,
+  onBranch,
   busy,
 }: {
   messages: Message[];
@@ -49,11 +50,11 @@ export function Thread({
   onOutcome: (analysisId: string, ref: string, outcome: "confirmed" | "broken" | "inconclusive") => void;
   onDeleteReport: (analysisId: string) => void;
   onRerun: (planId: string) => void;
+  /** Starts a branch that keeps this message and everything before it. */
+  onBranch?: (messageId: string) => void;
   busy: boolean;
 }) {
-  return (
-    <div className="flex flex-col gap-[1.75rem]">
-      {messages.map((message) => {
+  const renderMessage = (message: Message) => {
         if (message.role === "user") {
           return (
             <div key={message.id} className="flex flex-col items-end gap-[0.375rem]">
@@ -179,7 +180,26 @@ export function Thread({
             <MetaLine at={message.at} />
           </div>
         );
-      })}
+  };
+
+  return (
+    <div className="flex flex-col gap-[1.75rem]">
+      {messages.map((message) => (
+        <div key={message.id} className="group/msg flex flex-col gap-[0.25rem]">
+          {renderMessage(message)}
+          {onBranch && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onBranch(message.id)}
+              className="flex w-fit items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-ink-3 opacity-0 transition-opacity hover:bg-[rgba(0,0,0,0.04)] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] disabled:opacity-0 group-hover/msg:opacity-100 pointer-coarse:opacity-100"
+            >
+              <GitBranch aria-hidden className="size-[14px]" />
+              Branch from here
+            </button>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

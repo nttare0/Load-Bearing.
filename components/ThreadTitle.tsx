@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
 
 /**
  * The thread's name, top-left, as a control rather than a heading.
@@ -89,25 +89,27 @@ export function ThreadTitle({
       {open && (
         <div
           role="menu"
-          className="absolute left-0 top-[1.875rem] z-50 w-[16rem] rounded-[0.5rem] border border-[var(--to-border)] bg-[var(--to-surface)] py-[0.25rem] shadow-[var(--to-shadow-pop)]"
+          aria-label="Workspaces"
+          className="absolute left-0 top-[2.125rem] z-50 w-[16rem] rounded-xl border border-[rgba(0,0,0,0.08)] bg-[#FAF9F7] p-1.5 text-[#141414] shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
         >
-          <div className="flex items-center justify-between px-[0.5rem] py-[0.1875rem]">
-            <span className="lb-label text-[0.625rem] text-ink-3">Workspaces</span>
+          <div className="flex h-7 items-center justify-between px-2">
+            <span className="lb-label text-[0.625rem] text-[#6B6B6B]">Workspaces</span>
             <button
               type="button"
               onClick={() => {
                 setOpen(false);
                 onCreate();
               }}
-              className="flex items-center gap-[0.1875rem] rounded-[var(--to-radius-sm)] px-[0.1875rem] text-[0.6875rem] text-ink-3 hover:text-foreground"
+              className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-[#6B6B6B] hover:bg-[rgba(0,0,0,0.04)] hover:text-[#141414] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
             >
-              <Plus aria-hidden className="size-3" /> New
+              <Plus aria-hidden className="size-[18px]" /> New
             </button>
           </div>
 
           <ul className="max-h-[16rem] overflow-y-auto">
             {workspaces.map((workspace) => {
               const active = workspace.id === currentId;
+              const asking = confirming === workspace.id;
               return (
                 <li key={workspace.id} className="group/row flex items-center">
                   <button
@@ -117,50 +119,59 @@ export function ThreadTitle({
                       onSelect(workspace.id);
                       setOpen(false);
                     }}
-                    className="flex min-w-0 flex-1 items-center gap-[0.375rem] px-[0.5rem] py-[0.3125rem] text-left hover:bg-[var(--to-surface-2)]"
+                    className="flex h-8 min-w-0 flex-1 items-center rounded-md px-2 text-left text-sm hover:bg-[rgba(0,0,0,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
                   >
-                    <span
-                      className={`min-w-0 truncate text-[0.8125rem] ${active ? "font-medium text-foreground" : "text-ink-2"}`}
-                    >
+                    <span className={`min-w-0 truncate ${active ? "font-medium text-[#141414]" : "text-[#141414]"}`}>
                       {workspace.name}
                     </span>
                   </button>
-                  {workspaces.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        // Two steps, in place: opening a dialog for this would be
-                        // heavier than the thing being deleted.
-                        confirming === workspace.id ? onDelete(workspace.id) : setConfirming(workspace.id)
-                      }
-                      aria-label={
-                        confirming === workspace.id
-                          ? `Confirm deleting ${workspace.name}`
-                          : `Delete ${workspace.name}`
-                      }
-                      className="mr-[0.375rem] rounded-[var(--to-radius-sm)] p-[0.1875rem] text-ink-3/60 hover:bg-[var(--to-surface-2)] hover:text-[var(--to-danger)] focus-visible:text-[var(--to-danger)]"
-                    >
-                      {confirming === workspace.id ? (
-                        <span className="text-[0.625rem] text-[var(--to-danger)]">sure?</span>
-                      ) : (
-                        <Trash2 aria-hidden className="size-3" />
-                      )}
-                    </button>
-                  )}
+                  {workspaces.length > 1 &&
+                    (asking ? (
+                      <span className="flex shrink-0 items-center gap-0.5 pr-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setConfirming(null)}
+                          className="h-7 rounded-md px-2 text-xs text-[#6B6B6B] hover:bg-[rgba(0,0,0,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDelete(workspace.id)}
+                          aria-label={`Confirm deleting ${workspace.name}`}
+                          className="h-7 rounded-md px-2 text-xs font-medium text-[var(--to-danger)] hover:bg-[rgba(0,0,0,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
+                        >
+                          Delete
+                        </button>
+                      </span>
+                    ) : (
+                      // Two steps, in place: opening a dialog for this would be
+                      // heavier than the thing being deleted.
+                      <button
+                        type="button"
+                        onClick={() => setConfirming(workspace.id)}
+                        aria-label={`Delete ${workspace.name}`}
+                        className="flex size-7 shrink-0 items-center justify-center rounded-md text-[#6B6B6B] hover:bg-[rgba(0,0,0,0.04)] hover:text-[var(--to-danger)] focus-visible:text-[var(--to-danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] pointer-coarse:opacity-100 opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
+                      >
+                        <Trash2 aria-hidden className="size-[18px]" />
+                      </button>
+                    ))}
                 </li>
               );
             })}
           </ul>
 
-          <div className="mt-[0.1875rem] border-t border-[var(--to-border)] pt-[0.1875rem]">
+          <div className="mt-1 border-t border-[rgba(0,0,0,0.08)] pt-1">
             <button
               type="button"
+              role="menuitem"
               onClick={() => {
                 setOpen(false);
                 setDraft(name);
               }}
-              className="w-full px-[0.5rem] py-[0.3125rem] text-left text-[0.75rem] text-ink-2 hover:bg-[var(--to-surface-2)] hover:text-foreground"
+              className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm text-[#141414] hover:bg-[rgba(0,0,0,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
             >
+              <Pencil aria-hidden className="size-[18px]" />
               Rename this workspace
             </button>
           </div>

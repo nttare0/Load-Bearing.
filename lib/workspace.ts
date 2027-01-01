@@ -94,15 +94,32 @@ export type Workspace = {
   /** Folders and the things in them. Shapes live in lib/resources.ts. */
   folders: Folder[];
   resources: Resource[];
+  /**
+   * Set on a branch: the chat it was taken from. Branches are one level deep,
+   * so this always points at the main chat, never at another branch.
+   */
+  parentId?: string;
 };
 
 const KEY = "load-bearing:workspaces";
 const CURRENT = "load-bearing:current-workspace";
 
+/**
+ * A new id for a chat, workspace, plan or report: a UUID (RFC 4122, version 4).
+ * Uses the browser's own generator when it has one, and builds the same shape
+ * from random bytes when it doesn't. Ids saved before this change keep their
+ * old form; nothing is rewritten.
+ */
 export function newId(): string {
-  // crypto.randomUUID is not in every browser this might run in.
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const source = (globalThis as { crypto?: Partial<Crypto> }).crypto;
+  if (source?.randomUUID) return source.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (source?.getRandomValues) source.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
+  bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC 4122 variant
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 /**
@@ -449,6 +466,7 @@ function isPersistedWorkspace(value: unknown): value is PersistedWorkspace {
     (value.archivedAt === undefined || typeof value.archivedAt === "string") &&
     isArrayOf(value.messages, isMessage) &&
     isArrayOf(value.plans, isPlan) &&
+    (value.parentId === undefined || typeof value.parentId === "string") &&
     (value.folders === undefined || isArrayOf(value.folders, isFolder)) &&
     (value.resources === undefined || isArrayOf(value.resources, isResource));
 }
@@ -468,4 +486,60 @@ export function workspaceFacts(workspace: Workspace, analyses: Record<string, An
     tested += analysis.claims.filter((c) => c.outcome).length;
   }
   return { reports: reports.length, tested, total };
+}
+
+/**
+ * Branch a chat at one message: a new chat that starts with everything up to
+ * and including that message, then goes its own way. Plans and reports are
+ * copied as they stood at that point; the reports themselves are shared, not
+ * duplicated (see the report guard in the page).
+ *
+ * Returns null when the message is not in the chat.
+ */
+export function branchWorkspace(
+  parent: Workspace,
+  messageId: string,
+  options: { id: string; name: string; now: string }
+): Workspace | null {
+  const index = parent.messages.findIndex((message) => message.id === messageId);
+  if (index < 0) return null;
+  const messages = parent.messages.slice(0, index + 1);
+  const cutoff = messages[messages.length - 1].at;
+  const reportIds = new Set(messages.map((message) => message.analysisId).filter((id): id is string => Boolean(id)));
+  const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+  return {
+    id: options.id,
+    name: options.name,
+    createdAt: options.now,
+    updatedAt: options.now,
+    messages: copy(messages),
+    plans: copy(parent.plans.filter((plan) => plan.at <= cutoff || reportIds.has(plan.id))),
+    folders: copy(parent.folders),
+    resources: copy(parent.resources),
+    parentId: parent.parentId ?? parent.id,
+  };
+}
+
+/**
+ * Make a branch the main chat. It takes the main chat's name and place; the
+ * main chat and every other branch are archived under it, so nothing is lost
+ * and any of them can be restored from search.
+ *
+ * Returns the list unchanged when the id is not a branch.
+ */
+export function promoteBranch(list: Workspace[], branchId: string, now: string): Workspace[] {
+  const winner = list.find((workspace) => workspace.id === branchId);
+  if (!winner?.parentId) return list;
+  const rootId = winner.parentId;
+  const root = list.find((workspace) => workspace.id === rootId);
+  if (!root) return list;
+  return list.map((workspace) => {
+    if (workspace.id === winner.id) {
+      return { ...workspace, name: root.name, parentId: undefined, archivedAt: undefined, updatedAt: now };
+    }
+    if (workspace.id === root.id || workspace.parentId === rootId) {
+      return { ...workspace, parentId: winner.id, archivedAt: workspace.archivedAt ?? now, updatedAt: now };
+    }
+    return workspace;
+  });
 }
