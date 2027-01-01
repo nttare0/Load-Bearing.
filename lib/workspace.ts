@@ -99,10 +99,22 @@ export type Workspace = {
 const KEY = "load-bearing:workspaces";
 const CURRENT = "load-bearing:current-workspace";
 
+/**
+ * A new id for a chat, workspace, plan or report: a UUID (RFC 4122, version 4).
+ * Uses the browser's own generator when it has one, and builds the same shape
+ * from random bytes when it doesn't. Ids saved before this change keep their
+ * old form; nothing is rewritten.
+ */
 export function newId(): string {
-  // crypto.randomUUID is not in every browser this might run in.
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const source = (globalThis as { crypto?: Partial<Crypto> }).crypto;
+  if (source?.randomUUID) return source.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (source?.getRandomValues) source.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
+  bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC 4122 variant
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 /**
