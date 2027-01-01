@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  COMPATIBLE_PRESETS,
   EMPTY_SETTINGS,
   OPENAI_BASE_URL,
   OPENAI_DEFAULT_MODEL,
@@ -266,4 +267,10 @@ test("a compatible key tested from Settings carries its base URL and model to th
   assert.equal(parsed.error, undefined);
   assert.equal(parsed.credential?.baseUrl, "https://integrate.api.nvidia.com/v1");
   assert.equal(parsed.credential?.model, "meta/llama-3.3-70b-instruct");
+});
+
+test("the NVIDIA preset offers its models, and the first one is its default", () => {
+  const nvidia = COMPATIBLE_PRESETS.find((preset) => preset.id === "nvidia");
+  assert.ok(nvidia?.models && nvidia.models.length >= 2);
+  assert.equal(nvidia.models[0], nvidia.model);
 });
