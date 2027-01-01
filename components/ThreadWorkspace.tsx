@@ -27,6 +27,7 @@ export function ThreadWorkspace({
   onDeleteReport,
   onRerun,
   onBranch,
+  onRetry,
   busy,
   reasoning,
   composer,
@@ -39,6 +40,7 @@ export function ThreadWorkspace({
   onDeleteReport: (analysisId: string) => void;
   onRerun: (planId: string) => void;
   onBranch?: (messageId: string) => void;
+  onRetry?: (messageId: string) => void;
   busy: boolean;
   /** The thinking steps of the run in progress, streamed. */
   reasoning?: ReasonStep[];
@@ -97,6 +99,7 @@ export function ThreadWorkspace({
         onDeleteReport={onDeleteReport}
         onRerun={onRerun}
         onBranch={onBranch}
+        onRetry={onRetry}
         busy={busy}
       />
       {busy && (
@@ -118,7 +121,9 @@ export function ThreadWorkspace({
           safe-area inset, and a composer you cannot see is not a composer. On
           md+ the inset is zero because the bar is not rendered. */}
       <div className="sticky bottom-[calc(3rem+env(safe-area-inset-bottom))] z-10 mt-auto -mx-[1rem] bg-[var(--to-bg)]/92 px-[1rem] pt-[0.5rem] pb-[0.75rem] backdrop-blur-sm md:bottom-0">
-        <div className="mx-auto w-full max-w-[42rem]">{composer}</div>
+        {/* The same width as the thread above it: the column is the page's,
+            not a narrower box of its own. */}
+        <div className="w-full">{composer}</div>
       </div>
     </div>
   );

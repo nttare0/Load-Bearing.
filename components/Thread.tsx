@@ -1,7 +1,7 @@
 "use client";
 
-import { Fragment, type ReactNode } from "react";
-import { FlaskConical, GitBranch, Sparkles } from "lucide-react";
+import { Fragment, type ReactNode, useState } from "react";
+import { Check, Copy, FlaskConical, GitBranch, RotateCcw, Sparkles } from "lucide-react";
 import AIAttachment from "@/components/ai-attachment";
 import { CollapsibleRow } from "@/components/CollapsibleRow";
 import { Markdown } from "@/components/Markdown";
@@ -39,6 +39,7 @@ export function Thread({
   onDeleteReport,
   onRerun,
   onBranch,
+  onRetry,
   busy,
 }: {
   messages: Message[];
@@ -52,6 +53,8 @@ export function Thread({
   onRerun: (planId: string) => void;
   /** Starts a branch that keeps this message and everything before it. */
   onBranch?: (messageId: string) => void;
+  /** Sends the question again. For an answer, the question that produced it. */
+  onRetry?: (messageId: string) => void;
   busy: boolean;
 }) {
   const renderMessage = (message: Message) => {
@@ -175,45 +178,132 @@ export function Thread({
               </div>
             )}
 
-            {/* The small print, under the turn: when it happened, and for an
-                answer, what it had read. The exact time is the title. */}
-            <MetaLine at={message.at} />
           </div>
         );
   };
 
   return (
-    <div className="flex flex-col gap-[1.75rem]">
+    <div className="flex flex-col gap-[2rem]">
       {messages.map((message) => (
-        <div key={message.id} className="group/msg flex flex-col gap-[0.25rem]">
+        <div key={message.id} className="group/msg relative flex flex-col">
           {renderMessage(message)}
-          {onBranch && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onBranch(message.id)}
-              className="flex w-fit items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-ink-3 opacity-0 transition-opacity hover:bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] disabled:opacity-0 group-hover/msg:opacity-100 pointer-coarse:opacity-100"
-            >
-              <GitBranch aria-hidden className="size-[14px]" />
-              Branch from here
-            </button>
-          )}
+          <MessageToolbar
+            message={message}
+            align={message.role === "user" ? "end" : "start"}
+            canRetry={(message.role === "user" || message.kind === "answer") && !!onRetry}
+            canBranch={!!onBranch}
+            busy={busy}
+            onRetry={onRetry ? () => onRetry(message.id) : undefined}
+            onBranch={onBranch ? () => onBranch(message.id) : undefined}
+          />
         </div>
       ))}
     </div>
   );
 }
 
-/** When a turn happened, in the muted small print under it: "3m ago", with the exact time on hover. */
-function MetaLine({ at, children }: { at: string; children?: ReactNode }) {
+/**
+ * The row under each turn. It is out of the flow (absolutely placed in the gap
+ * between turns), so it takes no space: the reply sits 32px under the message
+ * it answers. Hidden until the turn is hovered or focused; touch screens show
+ * it always, because they have no hover.
+ */
+function MessageToolbar({
+  message,
+  align,
+  canRetry,
+  canBranch,
+  busy,
+  onRetry,
+  onBranch,
+}: {
+  message: Message;
+  align: "start" | "end";
+  canRetry: boolean;
+  canBranch: boolean;
+  busy: boolean;
+  onRetry?: () => void;
+  onBranch?: () => void;
+}) {
   return (
-    <p
-      className="flex flex-wrap items-center gap-x-[0.375rem] text-[0.6875rem] text-ink-3"
-      title={new Date(at).toLocaleString()}
+    <div
+      className={`absolute top-full z-[1] flex items-center gap-0.5 pt-0.5 opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 ${
+        align === "end" ? "right-0" : "left-0"
+      }`}
     >
-      <span>{relativeTime(at)}</span>
+      <span
+        className="px-1.5 text-[0.6875rem] text-ink-3"
+        title={new Date(message.at).toLocaleString()}
+      >
+        {relativeTime(message.at)}
+      </span>
+      <CopyButton text={message.text} />
+      {canRetry && onRetry && (
+        <ToolbarButton label="Retry" disabled={busy} onClick={onRetry}>
+          <RotateCcw aria-hidden className="size-[14px]" />
+        </ToolbarButton>
+      )}
+      {canBranch && onBranch && (
+        <ToolbarButton label="Branch from here" disabled={busy} onClick={onBranch} showLabel>
+          <GitBranch aria-hidden className="size-[14px]" />
+        </ToolbarButton>
+      )}
+    </div>
+  );
+}
+
+const TOOLBAR_BUTTON =
+  "flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-ink-3 transition-colors hover:bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] disabled:opacity-50";
+
+function ToolbarButton({
+  label,
+  onClick,
+  disabled,
+  showLabel,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  showLabel?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={TOOLBAR_BUTTON}
+    >
       {children}
-    </p>
+      {showLabel && label}
+    </button>
+  );
+}
+
+/** Copies the turn's text; the icon turns into a tick for a moment. */
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      aria-label="Copy"
+      title="Copy"
+      className={TOOLBAR_BUTTON}
+      onClick={() => {
+        void navigator.clipboard?.writeText(text).then(
+          () => {
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1500);
+          },
+          () => {}
+        );
+      }}
+    >
+      {copied ? <Check aria-hidden className="size-[14px]" /> : <Copy aria-hidden className="size-[14px]" />}
+    </button>
   );
 }
 
