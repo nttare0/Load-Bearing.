@@ -14,6 +14,19 @@ import {
   isChatImageFile,
   shrinkImage,
 } from "@/lib/images";
+import {
+  type ChatDocument,
+  MAX_DOCUMENTS,
+  isPdfFile,
+  readPdfForModel,
+} from "@/lib/documents";
+
+/**
+ * Most base64 characters of pictures and PDFs sent in one message together.
+ * The request body has a fixed limit; a PDF that would push past it is sent
+ * as its extracted text only.
+ */
+const ATTACHMENT_BUDGET_CHARS = 3_600_000;
 
 /**
  * The composer: the Kokonut prompt box, wired to the page's send path.
@@ -65,7 +78,8 @@ export function Composer({
     keep: boolean,
     effort?: string,
     files?: MessageFile[],
-    images?: ChatImage[]
+    images?: ChatImage[],
+    documents?: ChatDocument[]
   ) => void | Promise<void>;
   busy: boolean;
   /** The pipeline stage currently running, when one is. */
@@ -133,6 +147,21 @@ export function Composer({
               toast.message(`Could not read ${picture.name}, so it was not sent.`);
             }
           }
+          // PDFs go across as files too, so the model can read their layout and
+          // scanned pages. Their text is read below either way.
+          const documentsBudget = ATTACHMENT_BUDGET_CHARS - images.reduce((n, i) => n + i.data.length, 0);
+          const modelDocuments: ChatDocument[] = [];
+          let used = 0;
+          for (const pdf of files.filter(isPdfFile).slice(0, MAX_DOCUMENTS)) {
+            const doc = await readPdfForModel(pdf).catch(() => null);
+            if (!doc) continue;
+            if (used + doc.data.length > documentsBudget) {
+              toast.message(`${pdf.name} is sent as text only: the attachments are too large to send together.`);
+              continue;
+            }
+            used += doc.data.length;
+            modelDocuments.push(doc);
+          }
           const read =
             documents.length > 0
               ? await readFiles(
@@ -162,7 +191,8 @@ export function Composer({
             false,
             level,
             read.attached.length > 0 ? read.attached : undefined,
-            images.length > 0 ? images : undefined
+            images.length > 0 ? images : undefined,
+            modelDocuments.length > 0 ? modelDocuments : undefined
           );
         }}
         onStop={() => {

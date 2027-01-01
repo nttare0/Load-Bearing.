@@ -130,3 +130,81 @@ function slug(title: string): string {
       .slice(0, 48) || "load-bearing-report"
   );
 }
+
+/**
+ * Save one chat answer as a PDF: its words, in order, with headings and bullets,
+ * and any pictures it contains. Markdown is flattened to plain text on the way
+ * (the page keeps its markup; the file is for reading and sharing).
+ */
+export async function downloadAnswerPdf(input: {
+  text: string;
+  images?: { mime: "image/jpeg" | "image/png" | "image/webp" | "image/gif"; data: string }[];
+  at: string;
+}) {
+  const { jsPDF } = await import("jspdf");
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 52;
+  const width = pageWidth - margin * 2;
+  let y = margin;
+
+  const ensure = (needed: number) => {
+    if (y + needed > pageHeight - margin) {
+      doc.addPage();
+      y = margin;
+    }
+  };
+
+  const line = (text: string, size: number, style: "normal" | "bold") => {
+    doc.setFont("helvetica", style);
+    doc.setFontSize(size);
+    doc.setTextColor(25, 23, 19);
+    const lines = doc.splitTextToSize(text, width) as string[];
+    for (const part of lines) {
+      ensure(size + 4);
+      doc.text(part, margin, y);
+      y += size + 4;
+    }
+  };
+
+  const plain = (text: string) =>
+    text
+      .replace(/\*\*(.+?)\*\*/g, "$1")
+      .replace(/__(.+?)__/g, "$1")
+      .replace(/`([^`]+)`/g, "$1")
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)");
+
+  for (const raw of input.text.split("\n")) {
+    if (raw.trim() === "") {
+      y += 6;
+      continue;
+    }
+    const heading = raw.match(/^#{1,6}\s+(.*)$/);
+    if (heading) {
+      y += 4;
+      line(plain(heading[1]), 13, "bold");
+      continue;
+    }
+    const bullet = raw.match(/^\s*[-*]\s+(.*)$/);
+    if (bullet) {
+      line(`•  ${plain(bullet[1])}`, 10.5, "normal");
+      continue;
+    }
+    line(plain(raw), 10.5, "normal");
+  }
+
+  for (const image of input.images ?? []) {
+    const props = doc.getImageProperties(`data:${image.mime};base64,${image.data}`);
+    const scale = Math.min(width / props.width, 340 / props.height, 1);
+    const w = props.width * scale;
+    const h = props.height * scale;
+    ensure(h + 12);
+    y += 8;
+    doc.addImage(`data:${image.mime};base64,${image.data}`, margin, y, w, h);
+    y += h + 8;
+  }
+
+  const slug = input.at.slice(0, 10) || "answer";
+  doc.save(`load-bearing-answer-${slug}.pdf`);
+}

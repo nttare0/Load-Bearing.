@@ -1,6 +1,7 @@
 import { hasApiKey, prose, provider, providerName } from "@/lib/ai";
 import { generateImage } from "@/lib/gemini";
 import { parseChatImages, wantsImage } from "@/lib/images";
+import { parseChatDocuments } from "@/lib/documents";
 import { credentialFrom, withVisitor } from "@/lib/visitor";
 import { thinkingFor } from "@/lib/effort";
 import type { Analysis } from "@/lib/schema";
@@ -28,6 +29,8 @@ type Body = {
   question?: string;
   /** Pictures attached to the question, already shrunk by the browser. */
   images?: unknown;
+  /** PDFs attached to the question, as files. Their text is already in the question. */
+  documents?: unknown;
   /** quick | think | deep — the composer's chosen level. */
   effort?: string;
   history?: Turn[];
@@ -58,7 +61,7 @@ Rules, in order:
 - For code, give working code in a fenced block with the language named, and say briefly what it does and any assumption it makes.
 - When you refer to a claim, name its ref (e.g. C3) so the user can find it.
 - If the person asks what to do next about a plan, prefer the untested load-bearing claims.
-- When pictures are attached to the question, look at them and answer about what they show.`;
+- When pictures or PDFs are attached to the question, look at them and answer about what they contain.`;
 
 
 /** Demo mode has no model, so it answers from the data it was given, honestly. */
@@ -128,6 +131,10 @@ export async function POST(request: Request) {
   if (images === null) {
     return Response.json({ error: "Those pictures could not be read. Attach up to four images." }, { status: 400 });
   }
+  const documents = parseChatDocuments(body.documents);
+  if (documents === null) {
+    return Response.json({ error: "Those PDFs could not be read. Attach up to two, each under 2.5 MB." }, { status: 400 });
+  }
 
   // A request for a picture goes to the image model. Only Gemini makes pictures;
   // the other providers say so rather than inventing one.
@@ -187,6 +194,7 @@ ${context.notes?.length ? `\nPipeline notes:\n${context.notes.map((n) => `- ${n}
       maxTokens: 2048,
       search: true,
       images,
+      documents,
       thinkingLevel: thinkingFor(body.effort),
       turns: [
         { role: "user", content: `For reference, here are the reports in this workspace. Use them only if my question is about them.\n\n${workspace}` },

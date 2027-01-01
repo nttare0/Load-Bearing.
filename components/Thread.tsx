@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, type ReactNode, useState } from "react";
-import { Check, Copy, FlaskConical, GitBranch, RotateCcw, Sparkles } from "lucide-react";
+import { Check, Copy, FileDown, FlaskConical, GitBranch, RotateCcw, Sparkles } from "lucide-react";
+import { downloadAnswerPdf } from "@/lib/pdf";
 import AIAttachment from "@/components/ai-attachment";
 import { CollapsibleRow } from "@/components/CollapsibleRow";
 import { Markdown } from "@/components/Markdown";
@@ -215,6 +216,16 @@ export function Thread({
             busy={busy}
             onRetry={onRetry ? () => onRetry(message.id) : undefined}
             onBranch={onBranch ? () => onBranch(message.id) : undefined}
+            onPdf={
+              message.kind === "answer" && message.text.trim()
+                ? () =>
+                    void downloadAnswerPdf({
+                      text: message.text,
+                      images: message.images,
+                      at: message.at,
+                    })
+                : undefined
+            }
           />
         </div>
       ))}
@@ -236,6 +247,7 @@ function MessageToolbar({
   busy,
   onRetry,
   onBranch,
+  onPdf,
 }: {
   message: Message;
   align: "start" | "end";
@@ -244,6 +256,7 @@ function MessageToolbar({
   busy: boolean;
   onRetry?: () => void;
   onBranch?: () => void;
+  onPdf?: () => void;
 }) {
   return (
     <div
@@ -258,6 +271,11 @@ function MessageToolbar({
         {relativeTime(message.at)}
       </span>
       <CopyButton text={message.text} />
+      {onPdf && (
+        <ToolbarButton label="Save as PDF" onClick={onPdf}>
+          <FileDown aria-hidden className="size-[14px]" />
+        </ToolbarButton>
+      )}
       {canRetry && onRetry && (
         <ToolbarButton label="Retry" disabled={busy} onClick={onRetry}>
           <RotateCcw aria-hidden className="size-[14px]" />
