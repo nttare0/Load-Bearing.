@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toaster";
 import AIPrompt, { type PromptModel } from "@/components/ai-prompt";
 import AIAttachment from "@/components/ai-attachment";
 import { THINKING, type Effort } from "@/lib/effort";
