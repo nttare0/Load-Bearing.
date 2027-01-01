@@ -5,7 +5,7 @@ import { TopBar } from "@/components/TopBar";
 
 import { resourceFromAnalysis } from "@/lib/resources";
 
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toaster";
 import { Composer } from "@/components/Composer";
 import { assignKeys } from "@/lib/diff";
 import type { ReasonStep } from "@/lib/reasoning";

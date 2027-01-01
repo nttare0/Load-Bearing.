@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toaster";
 import { Report } from "@/components/Report";
 import type { Analysis } from "@/lib/schema";
 
