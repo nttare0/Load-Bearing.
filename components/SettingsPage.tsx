@@ -138,7 +138,16 @@ export function SettingsPage({
   const showFamilyFields = familyChoice === "openai" || familyChoice === "openai-compatible";
   // Anthropic and Gemini offer a fixed list of models, so they get chips; the
   // OpenAI family takes a free-text model id instead.
-  const modelChoices = familyChoice ? MODEL_CHOICES[familyChoice] : undefined;
+  // A compatible service's choices come from its preset, matched by the base
+  // URL in the form or by the key's shape. Other families use MODEL_CHOICES.
+  const presetForForm =
+    COMPATIBLE_PRESETS.find((preset) => preset.baseUrl === draft.baseUrl) ?? compatiblePresetForKey(draft.key);
+  const modelChoices =
+    familyChoice === "openai-compatible"
+      ? presetForForm?.models
+      : familyChoice
+        ? MODEL_CHOICES[familyChoice]
+        : undefined;
 
   const connectors = useConnectors({ mode, model, storage });
 

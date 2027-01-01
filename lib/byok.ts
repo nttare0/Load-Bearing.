@@ -79,6 +79,8 @@ export type CompatiblePreset = {
   label: string;
   baseUrl: string;
   model: string;
+  /** Models to offer as one-click choices. The first is the preset's default. */
+  models?: string[];
 };
 
 export const COMPATIBLE_PRESETS: CompatiblePreset[] = [
@@ -87,7 +89,17 @@ export const COMPATIBLE_PRESETS: CompatiblePreset[] = [
   { id: "groq", label: "Groq", baseUrl: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile" },
   { id: "xai", label: "xAI", baseUrl: "https://api.x.ai/v1", model: "grok-4" },
   { id: "mistral", label: "Mistral", baseUrl: "https://api.mistral.ai/v1", model: "mistral-small-latest" },
-  { id: "nvidia", label: "NVIDIA NIM", baseUrl: "https://integrate.api.nvidia.com/v1", model: "meta/llama-3.3-70b-instruct" },
+  {
+    id: "nvidia",
+    label: "NVIDIA NIM",
+    baseUrl: "https://integrate.api.nvidia.com/v1",
+    model: "meta/llama-3.3-70b-instruct",
+    models: [
+      "meta/llama-3.3-70b-instruct",
+      "meta/llama-3.1-8b-instruct",
+      "nvidia/llama-3.1-nemotron-70b-instruct",
+    ],
+  },
 ];
 
 export function providerLabel(provider: ProviderId): string {
