@@ -27,6 +27,7 @@ export function ThreadWorkspace({
   onOutcome,
   onDeleteReport,
   onRerun,
+  onBranch,
   busy,
   reasoning,
   composer,
@@ -40,6 +41,7 @@ export function ThreadWorkspace({
   onOutcome: (analysisId: string, ref: string, outcome: "confirmed" | "broken" | "inconclusive") => void;
   onDeleteReport: (analysisId: string) => void;
   onRerun: (planId: string) => void;
+  onBranch?: (messageId: string) => void;
   busy: boolean;
   /** The thinking steps of the run in progress, streamed. */
   reasoning?: ReasonStep[];
@@ -122,6 +124,7 @@ export function ThreadWorkspace({
         onOutcome={onOutcome}
         onDeleteReport={onDeleteReport}
         onRerun={onRerun}
+        onBranch={onBranch}
         busy={busy}
       />
       {busy && (

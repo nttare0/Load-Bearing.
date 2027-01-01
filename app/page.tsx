@@ -30,8 +30,10 @@ import type { PendingAttachment } from "@/lib/read-files";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import type { Analysis } from "@/lib/schema";
 import {
+  branchWorkspace,
   createWorkspace,
   exportWorkspacesText,
+  promoteBranch,
   hydrateWorkspaceState,
   nameFromPlan,
   NEW_CHAT_TITLE,
@@ -633,9 +635,19 @@ export default function Home() {
 
   const deleteReport = useCallback(
     (analysisId: string) => {
-      const next = { ...analyses };
-      delete next[analysisId];
-      saveAnalyses(next);
+      // A branch shares its reports with the chat it came from. Removing a
+      // report here only takes it out of this chat while another chat still
+      // uses it, so deleting in one branch never deletes it from a sibling.
+      const sharedElsewhere = workspaces.some(
+        (w) => w.id !== currentId && w.messages.some((m) => m.analysisId === analysisId)
+      );
+      if (!sharedElsewhere) {
+        const next = { ...analyses };
+        delete next[analysisId];
+        saveAnalyses(next);
+        // Ask storage to drop it too; a 404 just means it was never stored.
+        void fetch(`/api/analysis?id=${encodeURIComponent(analysisId)}`, { method: "DELETE" }).catch(() => undefined);
+      }
       if (currentId) {
         update(currentId, (w) => ({
           ...w,
@@ -643,11 +655,11 @@ export default function Home() {
           plans: w.plans.filter((p) => p.id !== analysisId),
         }));
       }
-      // Ask storage to drop it too; a 404 just means it was never stored.
-      void fetch(`/api/analysis?id=${encodeURIComponent(analysisId)}`, { method: "DELETE" }).catch(() => undefined);
-      toast.success("Report removed from this workspace.");
+      toast.success(
+        sharedElsewhere ? "Report removed from this chat. It stays in the chat it was shared with." : "Report removed from this workspace."
+      );
     },
-    [analyses, currentId, saveAnalyses, update]
+    [analyses, currentId, saveAnalyses, update, workspaces]
   );
 
   const select = useCallback((id: string) => {
@@ -690,6 +702,37 @@ export default function Home() {
     // that to be legible: showing where it went is the whole feedback.
     setLeftOpen(true);
   }, [persist, workspaces]);
+
+  /** Branch the open chat at one message. The original is left as it was. */
+  const branchFrom = useCallback(
+    (messageId: string) => {
+      if (!current) return;
+      const rootId = current.parentId ?? current.id;
+      const root = workspaces.find((w) => w.id === rootId) ?? current;
+      const number = workspaces.filter((w) => w.parentId === rootId).length + 1;
+      const branch = branchWorkspace(current, messageId, {
+        id: newId(),
+        name: `${root.name} · branch ${number}`,
+        now: new Date().toISOString(),
+      });
+      if (!branch) return;
+      persist([...workspaces, branch]);
+      select(branch.id);
+      setDraftPlan("");
+      toast.success("Branch created. The original chat is unchanged.");
+    },
+    [current, persist, select, workspaces]
+  );
+
+  /** Make a branch the main chat; the main chat and the other branches are archived under it. */
+  const promote = useCallback(
+    (id: string) => {
+      persist(promoteBranch(workspaces, id, new Date().toISOString()));
+      select(id);
+      toast.success("Made the main chat. The others are archived, and you can restore them from search.");
+    },
+    [persist, select, workspaces]
+  );
 
   const remove = useCallback(
     (id: string) => {
@@ -887,6 +930,7 @@ export default function Home() {
             onRename={renameSession}
             onArchive={archiveSession}
             onRestore={restoreSession}
+            onPromote={promote}
           />
         }
         chats={
@@ -900,6 +944,7 @@ export default function Home() {
             onRename={renameSession}
             onArchive={archiveSession}
             onRestore={restoreSession}
+            onPromote={promote}
           />
         }
       />
@@ -1008,6 +1053,7 @@ export default function Home() {
             planOf={planOf}
             onOutcome={recordOutcome}
             onDeleteReport={deleteReport}
+            onBranch={branchFrom}
             onRerun={rerun}
             busy={busy}
             reasoning={reasoning}

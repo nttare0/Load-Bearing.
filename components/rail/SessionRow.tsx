@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Archive, ArchiveRestore, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, GitBranch, GitMerge, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { SessionListItem } from "@/lib/session-list";
@@ -19,6 +19,8 @@ export function SessionRow({
   onArchive,
   onRestore,
   onDelete,
+  onPromote,
+  branch = false,
 }: {
   item: SessionListItem;
   active: boolean;
@@ -27,6 +29,10 @@ export function SessionRow({
   onArchive: () => void;
   onRestore: () => void;
   onDelete: () => void;
+  /** Makes this branch the main chat. Offered only on branches. */
+  onPromote?: () => void;
+  /** Indents the row under its main chat and marks it as a branch. */
+  branch?: boolean;
 }) {
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(item.title);
@@ -80,6 +86,8 @@ export function SessionRow({
       <div
         ref={rootRef}
         className={`group/row relative flex h-9 items-center gap-1 rounded-[8px] px-2 transition-colors ${
+          branch ? "ml-4" : ""
+        } ${
           active ? "bg-[rgba(0,0,0,0.06)]" : "hover:bg-[rgba(0,0,0,0.04)]"
         }`}
       >
@@ -90,6 +98,7 @@ export function SessionRow({
           aria-current={active ? "page" : undefined}
           className="flex h-full min-w-0 flex-1 items-center rounded-[8px] text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
         >
+          {branch && <GitBranch aria-hidden className="mr-1.5 size-[14px] shrink-0 text-[#6B6B6B]" />}
           <span className={`block min-w-0 truncate ${archived ? "text-[#6B6B6B]" : "text-[#141414]"}`}>{title}</span>
         </button>
 
@@ -135,6 +144,18 @@ export function SessionRow({
             >
               {archived ? "Restore" : "Archive"}
             </MenuItem>
+
+            {onPromote && workspace.parentId && (
+              <MenuItem
+                icon={<GitMerge aria-hidden className="size-[18px]" />}
+                onClick={() => {
+                  closeMenu();
+                  onPromote();
+                }}
+              >
+                Make this the main chat
+              </MenuItem>
+            )}
 
             <div role="separator" className="my-1 h-px bg-[rgba(0,0,0,0.08)]" />
 
