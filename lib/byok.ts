@@ -52,6 +52,20 @@ export const EMPTY_SETTINGS: LlmSettings = {
   remember: true,
 };
 
+/**
+ * The models a visitor can pick for each provider whose list is known.
+ * Client-safe on purpose: the server reads the same lists, so the choice in
+ * Settings is always a model the server knows how to call. The first entry is
+ * the default when nothing is chosen.
+ */
+export const CLAUDE_MODEL_CHOICES = ["claude-sonnet-4-6", "claude-sonnet-4-5", "claude-haiku-4-5"];
+export const GEMINI_MODEL_CHOICES = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
+
+export const MODEL_CHOICES: Partial<Record<ProviderId, string[]>> = {
+  anthropic: CLAUDE_MODEL_CHOICES,
+  gemini: GEMINI_MODEL_CHOICES,
+};
+
 export const OPENAI_BASE_URL = "https://api.openai.com/v1";
 export const OPENAI_DEFAULT_MODEL = "gpt-5-mini";
 
@@ -199,8 +213,16 @@ export function checkKey(settings: LlmSettings): KeyCheck {
     };
   }
 
+  if (modelInput && (/\s/.test(modelInput) || modelInput.length > 120)) {
+    return { ok: false, reason: "That model name has spaces in it or is too long. Copy it exactly as the provider lists it." };
+  }
+
   if (effective === "anthropic" || effective === "gemini") {
-    return { ok: true, provider: effective, credential: { provider: effective, key } };
+    return {
+      ok: true,
+      provider: effective,
+      credential: { provider: effective, key, ...(modelInput ? { model: modelInput } : {}) },
+    };
   }
 
   // OpenAI and OpenAI-compatible share one wire protocol; they differ only

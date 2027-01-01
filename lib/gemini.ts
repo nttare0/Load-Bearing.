@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { visitorCredential } from "./visitor";
+import { GEMINI_MODEL_CHOICES } from "./byok";
 
 /**
  * Gemini, over its REST API.
@@ -16,7 +17,7 @@ import { visitorCredential } from "./visitor";
  * for accounts created recently — it answers with "no longer available to new
  * users" rather than a 404 — so it is deliberately not in this list.
  */
-export const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"];
+export const GEMINI_MODELS = GEMINI_MODEL_CHOICES;
 
 /**
  * The key this call runs on: the visitor's, when this request brought one, and
@@ -45,6 +46,10 @@ export function geminiProject(): string | null {
 }
 
 export function geminiModel(): string {
+  // A model the visitor chose on their own key wins; the deployment's
+  // GEMINI_MODEL applies only to the deployment's key.
+  const visitor = visitorCredential();
+  if (visitor?.provider === "gemini" && visitor.model) return visitor.model;
   return process.env.GEMINI_MODEL ?? GEMINI_MODELS[0];
 }
 

@@ -232,3 +232,38 @@ test("no headers at all still means the deployment's key, with no error", () => 
   assert.equal(credential, null);
   assert.equal(error, undefined);
 });
+
+test("a chosen Claude or Gemini model is sent with the key, and default means none", () => {
+  const chosen = checkKey({ ...EMPTY_SETTINGS, key: ANTHROPIC, provider: "anthropic", model: "claude-haiku-4-5" });
+  assert.equal(chosen.ok, true);
+  if (chosen.ok) assert.equal(chosen.credential.model, "claude-haiku-4-5");
+
+  const headers = llmHeaders({ ...EMPTY_SETTINGS, key: GEMINI, model: "gemini-3.6-flash" });
+  assert.equal(headers["x-llm-model"], "gemini-3.6-flash");
+
+  const deflt = llmHeaders({ ...EMPTY_SETTINGS, key: GEMINI, model: "" });
+  assert.equal(deflt["x-llm-model"], undefined);
+});
+
+test("the server reads the chosen model for Claude and Gemini keys, and refuses a malformed one", () => {
+  const gemini = credentialFrom(
+    new Request("http://localhost/", { headers: { "x-llm-key": GEMINI, "x-llm-model": "gemini-3.5-flash-lite" } })
+  );
+  assert.equal(gemini.credential?.provider, "gemini");
+  assert.equal(gemini.credential?.model, "gemini-3.5-flash-lite");
+
+  const bad = credentialFrom(
+    new Request("http://localhost/", { headers: { "x-llm-key": ANTHROPIC, "x-llm-model": "claude sonnet" } })
+  );
+  assert.equal(bad.credential, null);
+  assert.ok(bad.error);
+});
+
+test("a compatible key tested from Settings carries its base URL and model to the server", () => {
+  const key = "nvapi-" + "Qz9x".repeat(10);
+  const headers = llmHeaders({ ...EMPTY_SETTINGS, key, provider: "openai-compatible" });
+  const parsed = credentialFrom(new Request("http://localhost/", { headers }));
+  assert.equal(parsed.error, undefined);
+  assert.equal(parsed.credential?.baseUrl, "https://integrate.api.nvidia.com/v1");
+  assert.equal(parsed.credential?.model, "meta/llama-3.3-70b-instruct");
+});
