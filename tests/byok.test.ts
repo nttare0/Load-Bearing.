@@ -258,3 +258,12 @@ test("the server reads the chosen model for Claude and Gemini keys, and refuses 
   assert.equal(bad.credential, null);
   assert.ok(bad.error);
 });
+
+test("a compatible key tested from Settings carries its base URL and model to the server", () => {
+  const key = "nvapi-" + "Qz9x".repeat(10);
+  const headers = llmHeaders({ ...EMPTY_SETTINGS, key, provider: "openai-compatible" });
+  const parsed = credentialFrom(new Request("http://localhost/", { headers }));
+  assert.equal(parsed.error, undefined);
+  assert.equal(parsed.credential?.baseUrl, "https://integrate.api.nvidia.com/v1");
+  assert.equal(parsed.credential?.model, "meta/llama-3.3-70b-instruct");
+});

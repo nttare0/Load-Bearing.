@@ -31,6 +31,7 @@ import {
   OPENAI_BASE_URL,
   MODEL_CHOICES,
   OPENAI_DEFAULT_MODEL,
+  llmHeaders,
   checkKey,
   compatiblePresetForKey,
   credentialNote,
@@ -167,8 +168,9 @@ export function SettingsPage({
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-llm-provider": checked.provider,
-          "x-llm-key": checked.credential.key,
+          // Same headers as every other call: an OpenAI-compatible key needs
+          // its base URL and model here too, or the server refuses it.
+          ...llmHeaders(draft),
         },
         body: JSON.stringify({}),
       });
