@@ -1,5 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
+  CLAUDE_MODEL_CHOICES,
+  COMPATIBLE_PRESETS,
+  GEMINI_MODEL_CHOICES,
   inferProvider,
   normalizeHttpsBaseUrl,
   OPENAI_BASE_URL,
@@ -29,6 +32,8 @@ export type VisitorCredential = {
   key: string;
   baseUrl?: string;
   model?: string;
+  /** True when the key is the deployment's own, chosen by the visitor rather than pasted. */
+  deployment?: boolean;
 };
 
 type Store = { credential: VisitorCredential | null };
@@ -70,7 +75,13 @@ export function credentialFrom(request: Request): {
   const cookie = readCookie(request.headers.get("cookie") ?? "", "lb_llm");
   const key = header || cookie;
 
-  if (!key) return { credential: null };
+  if (!key) {
+    // No pasted key: the visitor may still have chosen one of this deployment's
+    // own providers. The server supplies that key; it is never sent back.
+    const chosen = request.headers.get("x-llm-deployment")?.trim() ?? "";
+    if (!chosen) return { credential: null };
+    return deploymentCredential(chosen, request.headers.get("x-llm-model")?.trim() ?? "");
+  }
 
   if (/\s/.test(key) || key.length < 20) {
     return { credential: null, error: "That key looks malformed. Paste it again in Settings." };
@@ -167,4 +178,105 @@ function readCookie(header: string, name: string): string {
     }
   }
   return "";
+}
+
+/**
+ * The deployment's own key for a provider the visitor chose, with the server
+ * supplying the key. Only the three providers that have a deployment key are
+ * accepted, and the model name is checked like any other.
+ */
+export function deploymentCredential(
+  provider: string,
+  modelHeader: string
+): { credential: VisitorCredential | null; error?: string } {
+  if (modelHeader && (/\s/.test(modelHeader) || modelHeader.length > 120)) {
+    return { credential: null, error: "That model name looks malformed. Copy it exactly as the provider lists it." };
+  }
+  const notSet = (label: string) => ({
+    credential: null,
+    error: `${label} is not configured on this deployment, so it cannot be chosen here.`,
+  });
+  const model = (fallback: string) => modelHeader || fallback;
+
+  if (provider === "anthropic") {
+    const key = process.env.ANTHROPIC_API_KEY?.trim();
+    if (!key) return notSet("Anthropic");
+    return { credential: { provider: "anthropic", key, model: model(CLAUDE_MODEL_CHOICES[0]), deployment: true } };
+  }
+  if (provider === "gemini") {
+    const key = (
+      process.env.GEMINI_API_KEY ??
+      process.env.GOOGLE_GENERATIVE_AI_API_KEY ??
+      process.env.GOOGLE_API_KEY ??
+      ""
+    ).trim();
+    if (!key) return notSet("Gemini");
+    return {
+      credential: { provider: "gemini", key, model: model(process.env.GEMINI_MODEL ?? GEMINI_MODEL_CHOICES[0]), deployment: true },
+    };
+  }
+  if (provider === "openai") {
+    const key = process.env.OPENAI_API_KEY?.trim();
+    if (!key) return notSet("OpenAI-compatible");
+    const baseUrl = (process.env.OPENAI_BASE_URL?.trim() || OPENAI_BASE_URL).replace(/\/+$/, "");
+    const native = new URL(baseUrl).hostname === "api.openai.com";
+    return {
+      credential: {
+        provider: native ? "openai" : "openai-compatible",
+        key,
+        baseUrl,
+        model: model(process.env.OPENAI_MODEL?.trim() || OPENAI_DEFAULT_MODEL),
+        deployment: true,
+      },
+    };
+  }
+  return { credential: null, error: "That provider is not one this deployment has a key for." };
+}
+
+export type DeploymentOption = {
+  provider: ProviderId;
+  label: string;
+  /** The model this deployment uses unless the visitor picks another. */
+  model: string;
+  /** Models the visitor can pick from, the default first. */
+  models: string[];
+};
+
+/**
+ * Which of the deployment's own keys are configured, and what each would run.
+ * Reports facts only: the keys themselves never leave the server.
+ */
+export function deploymentOptions(): DeploymentOption[] {
+  const out: DeploymentOption[] = [];
+  if (process.env.ANTHROPIC_API_KEY?.trim()) {
+    out.push({ provider: "anthropic", label: "Anthropic", model: CLAUDE_MODEL_CHOICES[0], models: CLAUDE_MODEL_CHOICES });
+  }
+  const gemini = (
+    process.env.GEMINI_API_KEY ??
+    process.env.GOOGLE_GENERATIVE_AI_API_KEY ??
+    process.env.GOOGLE_API_KEY ??
+    ""
+  ).trim();
+  if (gemini) {
+    const model = process.env.GEMINI_MODEL ?? GEMINI_MODEL_CHOICES[0];
+    out.push({
+      provider: "gemini",
+      label: "Gemini",
+      model,
+      models: [model, ...GEMINI_MODEL_CHOICES.filter((m) => m !== model)],
+    });
+  }
+  if (process.env.OPENAI_API_KEY?.trim()) {
+    const baseUrl = (process.env.OPENAI_BASE_URL?.trim() || OPENAI_BASE_URL).replace(/\/+$/, "");
+    const preset = COMPATIBLE_PRESETS.find((p) => p.baseUrl === baseUrl);
+    const model = process.env.OPENAI_MODEL?.trim() || preset?.model || OPENAI_DEFAULT_MODEL;
+    const models = preset?.models ?? [model];
+    out.push({
+      provider: "openai",
+      label: preset?.label ?? (new URL(baseUrl).hostname === "api.openai.com" ? "OpenAI" : "OpenAI-compatible"),
+      model,
+      models: [model, ...models.filter((m) => m !== model)],
+    });
+  }
+  return out;
 }

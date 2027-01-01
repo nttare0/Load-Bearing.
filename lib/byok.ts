@@ -42,6 +42,12 @@ export type LlmSettings = {
   model: string;
   /** Remember on this device. Off means it lives for the tab only. */
   remember: boolean;
+  /**
+   * Run on one of the deployment's own keys instead of a pasted one. Only
+   * meaningful when `key` is empty; the server attaches its own key for it.
+   */
+  deploymentProvider: ProviderId | null;
+  deploymentModel: string;
 };
 
 export const EMPTY_SETTINGS: LlmSettings = {
@@ -50,6 +56,8 @@ export const EMPTY_SETTINGS: LlmSettings = {
   baseUrl: "",
   model: "",
   remember: true,
+  deploymentProvider: null,
+  deploymentModel: "",
 };
 
 /**
@@ -308,6 +316,13 @@ export function activeCredential(settings: LlmSettings): Credential | null {
  * missing header as "use the deployment's own".
  */
 export function llmHeaders(settings: LlmSettings): Record<string, string> {
+  // No pasted key, but a chosen deployment provider: ask the server to use its
+  // own key for that provider. A pasted key always wins over this.
+  if (!settings.key.trim() && settings.deploymentProvider) {
+    const headers: Record<string, string> = { "x-llm-deployment": settings.deploymentProvider };
+    if (settings.deploymentModel) headers["x-llm-model"] = settings.deploymentModel;
+    return headers;
+  }
   const checked = checkKey(settings);
   if (!checked.ok) return {};
   const headers: Record<string, string> = {
@@ -339,6 +354,13 @@ export function readSettings(): LlmSettings {
       baseUrl: typeof parsed.baseUrl === "string" ? parsed.baseUrl : "",
       model: typeof parsed.model === "string" ? parsed.model : "",
       remember: parsed.remember !== false,
+      deploymentProvider:
+        parsed.deploymentProvider === "anthropic" ||
+        parsed.deploymentProvider === "gemini" ||
+        parsed.deploymentProvider === "openai"
+          ? parsed.deploymentProvider
+          : null,
+      deploymentModel: typeof parsed.deploymentModel === "string" ? parsed.deploymentModel : "",
     };
   } catch {
     return EMPTY_SETTINGS;
@@ -356,7 +378,9 @@ export function readSettings(): LlmSettings {
 export function writeSettings(settings: LlmSettings): void {
   if (typeof window === "undefined") return;
   try {
-    if (settings.remember && settings.key.trim()) {
+    // A deployment choice is kept too: it is not a secret, and losing it on
+    // reload would quietly switch the visitor back to the default.
+    if (settings.remember && (settings.key.trim() || settings.deploymentProvider)) {
       window.localStorage.setItem(BYOK_STORAGE, JSON.stringify({ ...settings, key: settings.key.trim() }));
     } else {
       window.localStorage.removeItem(BYOK_STORAGE);

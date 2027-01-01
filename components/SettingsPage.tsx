@@ -87,6 +87,7 @@ export function SettingsPage({
   thinking,
   onThinking,
   onErased,
+  deployments = [],
 }: {
   settings: LlmSettings;
   onChange: (settings: LlmSettings) => void;
@@ -97,6 +98,8 @@ export function SettingsPage({
   onThinking: (effort: Effort) => void;
   /** Called after everything local is gone, so the workspace can reset. */
   onErased: () => void;
+  /** The deployment's own providers a visitor can run on without a key. */
+  deployments?: { provider: ProviderId; label: string; model: string; models: string[] }[];
 }) {
   const [draft, setDraft] = useState(settings);
   const [reveal, setReveal] = useState(false);
@@ -213,6 +216,9 @@ export function SettingsPage({
   };
 
   const usingOwnKey = Boolean(settings.key.trim());
+  const chosenDeployment = settings.deploymentProvider
+    ? deployments.find((option) => option.provider === settings.deploymentProvider)
+    : undefined;
   // A key that is present but shaped wrong is the one state the page must not
   // bury: it means requests are silently running on the deployment's key.
   const keyBroken = Boolean(draft.key.trim()) && !checked.ok;
@@ -310,7 +316,9 @@ export function SettingsPage({
                 sub={
                   usingOwnKey
                     ? "Every report runs on the key you pasted here."
-                    : "Running on this deployment's free key, which buys about four plans a day."
+                    : chosenDeployment
+                      ? `Running on this deployment's ${chosenDeployment.label} key.`
+                      : "Running on this deployment's free key, which buys about four plans a day."
                 }
                 aside={
                   <span
@@ -322,6 +330,71 @@ export function SettingsPage({
                   </span>
                 }
               />
+              {!usingOwnKey && deployments.length > 0 && (
+                <div className="mb-[0.75rem] flex flex-col gap-[0.375rem]">
+                  <span className="text-[0.6875rem] text-ink-3">
+                    Or run on a key this deployment already has, with no key of your own
+                  </span>
+                  <div role="radiogroup" aria-label="Run on this deployment" className="flex flex-wrap gap-[0.25rem]">
+                    {deployments.map((option) => {
+                      const selected = settings.deploymentProvider === option.provider;
+                      return (
+                        <button
+                          key={option.provider}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => onChange({ ...settings, deploymentProvider: option.provider, deploymentModel: "" })}
+                          className={`rounded-[var(--to-radius-pill)] border px-[0.5rem] py-[0.0625rem] text-[0.6875rem] transition-colors ${
+                            selected
+                              ? "border-[var(--to-border-strong)] bg-[var(--to-surface-2)] text-foreground"
+                              : "border-[var(--to-border)] text-ink-3 hover:text-foreground"
+                          }`}
+                        >
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={!settings.deploymentProvider}
+                      onClick={() => onChange({ ...settings, deploymentProvider: null, deploymentModel: "" })}
+                      className={`rounded-[var(--to-radius-pill)] border px-[0.5rem] py-[0.0625rem] text-[0.6875rem] transition-colors ${
+                        !settings.deploymentProvider
+                          ? "border-[var(--to-border-strong)] bg-[var(--to-surface-2)] text-foreground"
+                          : "border-[var(--to-border)] text-ink-3 hover:text-foreground"
+                      }`}
+                    >
+                      Default
+                    </button>
+                  </div>
+                  {chosenDeployment && chosenDeployment.models.length > 0 && (
+                    <div role="radiogroup" aria-label="Model on this deployment" className="flex flex-wrap gap-[0.25rem]">
+                      {chosenDeployment.models.map((m, index) => {
+                        const selected = settings.deploymentModel ? settings.deploymentModel === m : index === 0;
+                        return (
+                          <button
+                            key={m}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            onClick={() => onChange({ ...settings, deploymentModel: index === 0 ? "" : m })}
+                            className={`rounded-[var(--to-radius-pill)] border px-[0.5rem] py-[0.0625rem] font-mono text-[0.6875rem] transition-colors ${
+                              selected
+                                ? "border-[var(--to-border-strong)] bg-[var(--to-surface-2)] text-foreground"
+                                : "border-[var(--to-border)] text-ink-3 hover:text-foreground"
+                            }`}
+                          >
+                            {m}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="flex flex-col gap-[0.625rem]">
                 <p className="text-[0.8125rem] leading-[1.55] text-ink-2">
                               This deployment runs on a free key, which buys about four plans a day. Paste your
