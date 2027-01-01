@@ -594,15 +594,28 @@ export default function Home() {
       const messages = current.messages;
       const index = messages.findIndex((m) => m.id === messageId);
       if (index < 0) return;
-      const target = messages[index];
-      const question =
-        target.role === "user"
-          ? target
-          : [...messages.slice(0, index)].reverse().find((m) => m.role === "user");
-      if (!question || !question.text.trim()) return;
-      void send(question.text, true, thinking);
+      // The question this turn answers: the message itself, or the question
+      // before an answer.
+      let questionIndex = index;
+      if (messages[index].role !== "user") {
+        questionIndex = -1;
+        for (let i = index - 1; i >= 0; i -= 1) {
+          if (messages[i].role === "user") {
+            questionIndex = i;
+            break;
+          }
+        }
+      }
+      if (questionIndex < 0) return;
+      const question = messages[questionIndex];
+      if (!question.text.trim()) return;
+      // The retry replaces the turn: the question and everything after it are
+      // dropped, then the question is sent again. Otherwise the question would
+      // sit in the thread twice.
+      update(current.id, (w) => ({ ...w, messages: w.messages.slice(0, questionIndex) }));
+      void send(question.text, true, thinking, question.files);
     },
-    [busy, current, send, thinking]
+    [busy, current, send, thinking, update]
   );
 
   /** Run a plan again from its latest text, without re-pasting it. */
