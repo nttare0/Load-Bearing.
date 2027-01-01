@@ -19,6 +19,7 @@ import { ClaimCard } from "@/components/ClaimCard";
 import { DependencyGraph } from "@/components/DependencyGraph";
 import { PriorityChart } from "@/components/PriorityChart";
 import { ProgressPanel } from "@/components/ProgressPanel";
+import AITodo, { type TodoItem } from "@/components/ui/ai-todo";
 import { RunDiff } from "@/components/RunDiff";
 import { VerdictBanner } from "@/components/VerdictBanner";
 import { StatusBadge } from "@/components/ConfidenceBadge";
@@ -263,6 +264,9 @@ export function Report({
           were peers of it, which told a newcomer there were five answers. */}
       <div className="flex flex-col gap-[0.75rem]">
         <p className="lb-hint text-[0.75rem]">Ranked by impact × uncertainty.</p>
+        {analysis.claims.length > 0 && (
+          <AITodo title="Checks" todos={checksAsTodos(analysis.claims)} />
+        )}
         <ProgressPanel analysis={analysis} />
         <div id={`claim-${analysis.claims[0]?.ref ?? "none"}`} aria-hidden />
         <details className="group/chart">
@@ -440,4 +444,17 @@ function Checksum({ claims }: { claims: Claim[] }) {
       ))}
     </p>
   );
+}
+
+/**
+ * Each claim as a task: finished once a test has given it a result, pending
+ * until then. Read from the analysis every render, so it follows the results
+ * as they come in.
+ */
+function checksAsTodos(claims: Claim[]): TodoItem[] {
+  return claims.map((claim) => ({
+    id: claim.id,
+    content: `${claim.ref}: ${claim.claim}`,
+    status: claim.outcome ? "completed" : "pending",
+  }));
 }
