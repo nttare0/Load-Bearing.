@@ -79,7 +79,11 @@ function isReasoningModel(model: string): boolean {
 function modelCandidates(): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const candidate of [openaiModel(), ...OPENAI_MODELS, process.env.OPENAI_MODEL?.trim()]) {
+  // OpenAI's own fallback names only mean something on OpenAI. On a compatible
+  // endpoint (NVIDIA, OpenRouter, ...) a missing model must fail with the name
+  // the visitor configured, not be retried with a name that endpoint never had.
+  const fallbacks = isNativeOpenAI() ? [...OPENAI_MODELS, process.env.OPENAI_MODEL?.trim()] : [];
+  for (const candidate of [openaiModel(), ...fallbacks]) {
     if (candidate && !seen.has(candidate)) {
       seen.add(candidate);
       out.push(candidate);
