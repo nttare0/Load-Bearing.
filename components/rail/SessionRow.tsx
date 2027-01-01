@@ -37,19 +37,14 @@ export function SessionRow({
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(item.title);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const { workspace, title, reports } = item;
+  const { workspace, title } = item;
   const archived = Boolean(workspace.archivedAt);
 
-  // Close the menu on Escape or a click elsewhere; closing also resets the
-  // delete confirmation, so it never reopens already armed.
+  // Close the menu on Escape or a click elsewhere.
   useEffect(() => {
     if (!menuOpen) return;
-    const close = () => {
-      setMenuOpen(false);
-      setConfirming(false);
-    };
+    const close = () => setMenuOpen(false);
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
     };
@@ -64,10 +59,7 @@ export function SessionRow({
     };
   }, [menuOpen]);
 
-  const closeMenu = () => {
-    setMenuOpen(false);
-    setConfirming(false);
-  };
+  const closeMenu = () => setMenuOpen(false);
 
   const commitRename = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -76,10 +68,6 @@ export function SessionRow({
     onRename(next);
     setRenaming(false);
   };
-
-  const deleteLabel = reports > 0
-    ? `Delete this chat and its ${reports === 1 ? "report" : `${reports} reports`}?`
-    : "Delete this chat?";
 
   return (
     <li className="group/session">
@@ -107,10 +95,7 @@ export function SessionRow({
           aria-label={`Actions for ${title}`}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
-          onClick={() => {
-            setConfirming(false);
-            setMenuOpen((value) => !value);
-          }}
+          onClick={() => setMenuOpen((value) => !value)}
           className={`flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#6B6B6B] transition-opacity hover:bg-[rgba(0,0,0,0.06)] hover:text-[#141414] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] pointer-coarse:opacity-100 ${
             menuOpen ? "bg-[rgba(0,0,0,0.06)] text-[#141414] opacity-100" : "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
           }`}
@@ -159,38 +144,16 @@ export function SessionRow({
 
             <div role="separator" className="my-1 h-px bg-[rgba(0,0,0,0.08)]" />
 
-            {confirming ? (
-              <div className="flex flex-col gap-1.5 px-2 pb-1 pt-1.5">
-                <span className="text-sm leading-snug text-[#141414]">{deleteLabel}</span>
-                <div className="flex justify-end gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setConfirming(false)}
-                    className="h-7 rounded-md px-2 text-sm text-[#6B6B6B] hover:bg-[rgba(0,0,0,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeMenu();
-                      onDelete();
-                    }}
-                    className="h-7 rounded-md px-2 text-sm font-medium text-[var(--to-danger)] hover:bg-[rgba(0,0,0,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <MenuItem
-                danger
-                icon={<Trash2 aria-hidden className="size-[18px]" />}
-                onClick={() => setConfirming(true)}
-              >
-                Delete
-              </MenuItem>
-            )}
+            <MenuItem
+              danger
+              icon={<Trash2 aria-hidden className="size-[18px]" />}
+              onClick={() => {
+                closeMenu();
+                onDelete();
+              }}
+            >
+              Delete
+            </MenuItem>
           </div>
         )}
       </div>

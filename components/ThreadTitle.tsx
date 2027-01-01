@@ -30,8 +30,6 @@ export function ThreadTitle({
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
-  /** Which row is asking "really?" — a delete from a menu used to be instant. */
-  const [confirming, setConfirming] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -109,7 +107,6 @@ export function ThreadTitle({
           <ul className="max-h-[16rem] overflow-y-auto">
             {workspaces.map((workspace) => {
               const active = workspace.id === currentId;
-              const asking = confirming === workspace.id;
               return (
                 <li key={workspace.id} className="group/row flex items-center">
                   <button
@@ -125,37 +122,16 @@ export function ThreadTitle({
                       {workspace.name}
                     </span>
                   </button>
-                  {workspaces.length > 1 &&
-                    (asking ? (
-                      <span className="flex shrink-0 items-center gap-0.5 pr-0.5">
-                        <button
-                          type="button"
-                          onClick={() => setConfirming(null)}
-                          className="h-7 rounded-md px-2 text-xs text-[#6B6B6B] hover:bg-[rgba(0,0,0,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDelete(workspace.id)}
-                          aria-label={`Confirm deleting ${workspace.name}`}
-                          className="h-7 rounded-md px-2 text-xs font-medium text-[var(--to-danger)] hover:bg-[rgba(0,0,0,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
-                        >
-                          Delete
-                        </button>
-                      </span>
-                    ) : (
-                      // Two steps, in place: opening a dialog for this would be
-                      // heavier than the thing being deleted.
-                      <button
-                        type="button"
-                        onClick={() => setConfirming(workspace.id)}
-                        aria-label={`Delete ${workspace.name}`}
-                        className="flex size-7 shrink-0 items-center justify-center rounded-md text-[#6B6B6B] hover:bg-[rgba(0,0,0,0.04)] hover:text-[var(--to-danger)] focus-visible:text-[var(--to-danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] pointer-coarse:opacity-100 opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
-                      >
-                        <Trash2 aria-hidden className="size-[18px]" />
-                      </button>
-                    ))}
+                  {workspaces.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => onDelete(workspace.id)}
+                      aria-label={`Delete ${workspace.name}`}
+                      className="flex size-7 shrink-0 items-center justify-center rounded-md text-[#6B6B6B] hover:bg-[rgba(0,0,0,0.04)] hover:text-[var(--to-danger)] focus-visible:text-[var(--to-danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] pointer-coarse:opacity-100 opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
+                    >
+                      <Trash2 aria-hidden className="size-[18px]" />
+                    </button>
+                  )}
                 </li>
               );
             })}

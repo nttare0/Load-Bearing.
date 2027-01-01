@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { Thread } from "@/components/Thread";
 import { ReasoningPanel } from "@/components/ReasoningPanel";
 import type { ReasonStep } from "@/lib/reasoning";
-import { EXAMPLES } from "@/lib/examples";
 import type { Analysis } from "@/lib/schema";
 import type { Workspace } from "@/lib/workspace";
 
@@ -31,8 +30,6 @@ export function ThreadWorkspace({
   busy,
   reasoning,
   composer,
-  demo,
-  onExample,
 }: {
   workspace: Workspace | null;
   analyses: Record<string, Analysis>;
@@ -46,10 +43,7 @@ export function ThreadWorkspace({
   /** The thinking steps of the run in progress, streamed. */
   reasoning?: ReasonStep[];
   composer: ReactNode;
-  /** No model configured: what comes back is a worked example, not your plan. */
-  demo?: boolean;
   /** Hand a worked example to the composer. */
-  onExample?: (text: string) => void;
 }) {
   if (!workspace) {
     return (
@@ -82,40 +76,18 @@ export function ThreadWorkspace({
           <h1 className="font-[family-name:var(--font-heading)] text-[2.25rem] font-normal leading-[1.2] tracking-[-0.01em] text-ink">
             What would you like to test?
           </h1>
-          <p className="text-[0.9375rem] leading-[1.5] text-ink-3">
-            Test a plan or ask anything
-          </p>
         </div>
-
-        {/* No key: say so where it cannot be missed. The report it produces
-            looks exactly like a real one, so this stays on the empty state. */}
-        {demo && <DemoNotice className="mx-auto max-w-[42rem]" />}
 
         {firstRun && <div className="mx-auto w-full max-w-[42rem]">{firstRun}</div>}
 
         <div className="mx-auto w-full max-w-[42rem]">{composer}</div>
 
-        {onExample && (
-          <div className="mx-auto flex w-full max-w-[42rem] flex-wrap justify-center gap-[0.5rem]">
-            {EXAMPLES.slice(0, 3).map((example) => (
-              <button
-                key={example.label}
-                type="button"
-                onClick={() => onExample(example.text)}
-                className="rounded-[var(--to-radius-pill)] border border-[var(--to-border)] px-[1rem] py-[0.5rem] text-[0.875rem] text-ink-2 transition-colors hover:border-[var(--to-accent)] hover:text-foreground"
-              >
-                {example.label}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
     );
   }
 
   return (
     <div className="flex flex-1 flex-col gap-[1.5rem]">
-      {demo && <DemoNotice />}
       <Thread
         messages={workspace.messages}
         analyses={analyses}
@@ -152,20 +124,3 @@ export function ThreadWorkspace({
   );
 }
 
-/**
- * No key means no analysis of your plan. That was a 9px grey word in a footer
- * strip; on a page whose whole output is an argument, it belongs at the size of
- * a sentence. Shown above the thread as well as on the empty state, because the
- * report it produces looks exactly like a real one about your plan.
- */
-function DemoNotice({ className = "" }: { className?: string }) {
-  return (
-    <p
-      className={`flex flex-wrap items-center justify-center gap-[0.375rem] rounded-[var(--to-radius-sm)] border border-[var(--to-border-strong)] px-[0.75rem] py-[0.375rem] text-center text-[0.75rem] leading-[1.5] text-ink-2 ${className}`}
-    >
-      <span className="lb-mono text-[0.6875rem] uppercase tracking-wide">Demo</span>
-      No model is configured, so every run returns the same worked example. The interface is
-      real; the analysis is not about your plan.
-    </p>
-  );
-}
