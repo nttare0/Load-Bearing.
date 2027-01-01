@@ -583,6 +583,28 @@ export default function Home() {
     [analyze, ask, current]
   );
 
+  /**
+   * Send a turn again. For a question, that is the question itself; for an
+   * answer, it is the question that produced it. Goes through `send`, so the
+   * same routing applies as the first time.
+   */
+  const retryMessage = useCallback(
+    (messageId: string) => {
+      if (!current || busy) return;
+      const messages = current.messages;
+      const index = messages.findIndex((m) => m.id === messageId);
+      if (index < 0) return;
+      const target = messages[index];
+      const question =
+        target.role === "user"
+          ? target
+          : [...messages.slice(0, index)].reverse().find((m) => m.role === "user");
+      if (!question || !question.text.trim()) return;
+      void send(question.text, true, thinking);
+    },
+    [busy, current, send, thinking]
+  );
+
   /** Run a plan again from its latest text, without re-pasting it. */
   const rerun = useCallback(
     (planId: string) => {
@@ -1050,6 +1072,7 @@ export default function Home() {
             onOutcome={recordOutcome}
             onDeleteReport={deleteReport}
             onBranch={branchFrom}
+            onRetry={retryMessage}
             onRerun={rerun}
             busy={busy}
             reasoning={reasoning}
