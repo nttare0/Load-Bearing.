@@ -27,6 +27,7 @@ import {
 } from "@/lib/byok";
 import { BeamToggle } from "@/components/BeamToggle";
 import type { PendingAttachment } from "@/lib/read-files";
+import { type ChatImage, parseChatImages, shrinkBase64 } from "@/lib/images";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import type { Analysis } from "@/lib/schema";
 import {
@@ -411,7 +412,7 @@ export default function Home() {
 
   // ---- ask about the work: read-only, answered from the workspace ----
   const ask = useCallback(
-    async (question: string, effort?: string, files?: MessageFile[]) => {
+    async (question: string, effort?: string, files?: MessageFile[], images?: ChatImage[]) => {
       if (!current) return;
       setBusy(true);
       append({
@@ -420,6 +421,7 @@ export default function Home() {
         text: question,
         at: new Date().toISOString(),
         ...(files?.length ? { files } : {}),
+        ...(images?.length ? { images } : {}),
       });
 
       // Everything this workspace has produced goes in as context, so the
@@ -432,6 +434,7 @@ export default function Home() {
           headers: { "Content-Type": "application/json", ...modelHeaders },
           body: JSON.stringify({
             question,
+            ...(images?.length ? { images } : {}),
             ...(effort ? { effort } : {}),
             history: current.messages
               .filter((m) => m.kind === "answer" || m.role === "user")
@@ -473,7 +476,19 @@ export default function Home() {
           basis?: "workspace" | "general";
           searched?: boolean;
           sources?: { url: string; title: string }[];
+          images?: unknown;
         };
+        // Pictures the model made are kept in the chat, shrunk like the ones
+        // people attach. Anything that is not a valid picture is dropped.
+        const made = parseChatImages(data.images ?? []) ?? [];
+        const madeShrunk: ChatImage[] = [];
+        for (const picture of made) {
+          try {
+            madeShrunk.push(await shrinkBase64(picture));
+          } catch {
+            // A picture that cannot be re-read is left out; the words still show.
+          }
+        }
         const tested = reports.reduce((n, a) => n + a.claims.filter((c) => c.outcome).length, 0);
         const claims = reports.reduce((n, a) => n + a.claims.length, 0);
 
@@ -493,6 +508,7 @@ export default function Home() {
             (response.ok
               ? "Research failed."
               : `The server answered with an error (HTTP ${response.status}). Your reports are untouched.`),
+          ...(data.answer && madeShrunk.length > 0 ? { images: madeShrunk } : {}),
           at: new Date().toISOString(),
           lookedAt: reports.length ? { analyses: reports.length, claims, tested } : undefined,
         });
@@ -526,7 +542,7 @@ export default function Home() {
    * a mis-route is visible rather than mysterious.
    */
   const send = useCallback(
-    async (text: string, keep: boolean, effort?: string, files?: MessageFile[]) => {
+    async (text: string, keep: boolean, effort?: string, files?: MessageFile[], images?: ChatImage[]) => {
       if (!current) return;
 
       // An unnamed chat takes its name from the first substantial thing said
@@ -566,7 +582,8 @@ export default function Home() {
         // Unreachable classifier: fall through to the default and say so.
       }
 
-      if (intent === "question") await ask(text, effort, files);
+      // Pictures are always a question: a plan is appraised from text alone.
+      if (intent === "question" || (images?.length ?? 0) > 0) await ask(text, effort, files, images);
       else await analyze(text, keep, { effort, files });
 
       // One line on the turn, so the routing is not invisible work. Only shown
@@ -613,7 +630,7 @@ export default function Home() {
       // dropped, then the question is sent again. Otherwise the question would
       // sit in the thread twice.
       update(current.id, (w) => ({ ...w, messages: w.messages.slice(0, questionIndex) }));
-      void send(question.text, true, thinking, question.files);
+      void send(question.text, true, thinking, question.files, question.images);
     },
     [busy, current, send, thinking, update]
   );
@@ -926,7 +943,7 @@ export default function Home() {
 
   const composer = (
     <Composer
-      onSend={(text, keep, effort, files) => send(text, keep, effort ?? thinking, files)}
+      onSend={(text, keep, effort, files, images) => send(text, keep, effort ?? thinking, files, images)}
       busy={busy}
       stage={stage}
       draft={draftPlan}

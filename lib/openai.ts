@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { visitorCredential } from "./visitor";
 import { OPENAI_BASE_URL, OPENAI_DEFAULT_MODEL } from "./byok";
+import type { ChatImage } from "./images";
 
 /**
  * OpenAI and OpenAI-compatible chat completions, over plain `fetch`.
@@ -44,11 +45,17 @@ export type OpenAiCall = {
   system?: string;
   user?: string;
   turns?: { role: "user" | "assistant" | "system"; content: string }[];
+  /** Pictures for the last user message. Sent as image parts on that message. */
+  images?: ChatImage[];
   maxTokens?: number;
   temperature?: number;
   /** low | medium | high. Sent as `reasoning_effort` to reasoning models only. */
   thinkingLevel?: string | null;
 };
+
+type ContentPart =
+  | { type: "image_url"; image_url: { url: string } }
+  | { type: "text"; text: string };
 
 export type OpenAiResult = {
   text: string;
@@ -188,7 +195,7 @@ async function postChat(
 
 function chatBody(opts: OpenAiCall, model: string, schema?: z.ZodType): Record<string, unknown> {
   const reasoning = isReasoningModel(model);
-  const messages: { role: string; content: string }[] = [];
+  const messages: { role: string; content: string | ContentPart[] }[] = [];
   if (opts.system) {
     if (opts.turns?.some((t) => t.role === "system")) {
       messages.push(...opts.turns);
@@ -200,6 +207,24 @@ function chatBody(opts: OpenAiCall, model: string, schema?: z.ZodType): Record<s
     messages.push(...opts.turns);
   }
   if (opts.user) messages.push({ role: "user", content: opts.user });
+
+  // The pictures go on the last user message: the question they are about.
+  if (opts.images?.length) {
+    const last = messages.map((m) => m.role).lastIndexOf("user");
+    if (last >= 0) {
+      const text = String(messages[last].content);
+      messages[last] = {
+        role: "user",
+        content: [
+          ...opts.images.map((image) => ({
+            type: "image_url" as const,
+            image_url: { url: `data:${image.mime};base64,${image.data}` },
+          })),
+          { type: "text" as const, text },
+        ],
+      };
+    }
+  }
 
   const body: Record<string, unknown> = {
     model,
