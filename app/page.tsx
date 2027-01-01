@@ -87,9 +87,8 @@ export default function Home() {
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [analyses, setAnalyses] = useState<Record<string, Analysis>>({});
   const [plans, setPlans] = useState<Plan[]>([]);
-  const [keep, setKeep] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<"demo" | "live" | null>(null);
+  const [, setMode] = useState<"demo" | "live" | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [workspaceReadIssue, setWorkspaceReadIssue] = useState<WorkspaceReadIssue | null>(null);
   // Keep workspace writes disabled until hydration confirms the stored list is
@@ -894,9 +893,6 @@ export default function Home() {
     <Composer
       onSend={(text, keep, effort, files) => send(text, keep, effort ?? thinking, files)}
       busy={busy}
-      aiMode={mode}
-      keep={keep}
-      onKeepChange={setKeep}
       stage={stage}
       draft={draftPlan}
       thinking={thinking}
@@ -1058,8 +1054,6 @@ export default function Home() {
             busy={busy}
             reasoning={reasoning}
             composer={composer}
-            demo={mode === "demo"}
-            onExample={(text) => setDraftPlan(text)}
           />
           <div ref={endRef} />
         </main>

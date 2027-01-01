@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, ShieldCheck, Sparkles } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import AIPrompt, { type PromptModel } from "@/components/ai-prompt";
 import AIAttachment from "@/components/ai-attachment";
 import { THINKING, type Effort } from "@/lib/effort";
-import { guessIntent, type Intent } from "@/lib/intent";
 import type { MessageFile } from "@/lib/workspace";
 import { readFiles, type PendingAttachment } from "@/lib/read-files";
 
@@ -29,15 +28,6 @@ const LEVELS: Effort[] = ["quick", "think", "deep"];
 
 const levelLabel = (level: Effort) => THINKING[level].label;
 
-/**
- * What the strip calls each destination. Short forms of INTENT_LABEL: the
- * strip has one line, and "Answering from your workspace" is the whole line.
- */
-const DESTINATION_LABEL: Record<Intent, string> = {
-  plan: "Plan",
-  question: "Question",
-};
-
 const levelFromLabel = (label: string): Effort | null =>
   LEVELS.find((level) => levelLabel(level) === label) ?? null;
 
@@ -53,9 +43,6 @@ const BOX_MODELS: PromptModel[] = [
 export function Composer({
   onSend,
   busy,
-  aiMode,
-  keep,
-  onKeepChange,
   stage,
   draft,
   thinking,
@@ -69,9 +56,6 @@ export function Composer({
    */
   onSend: (text: string, keep: boolean, effort?: string, files?: MessageFile[]) => void | Promise<void>;
   busy: boolean;
-  aiMode: "demo" | "live" | null;
-  keep: boolean;
-  onKeepChange: (value: boolean) => void;
   /** The pipeline stage currently running, when one is. */
   stage?: string | null;
   /** Text pushed in from outside, e.g. an example chip on the empty state. */
@@ -88,53 +72,6 @@ export function Composer({
   pendingFiles?: PendingAttachment[] | null;
 }) {
   const [text, setText] = useState("");
-  const trimmed = text.trim();
-  // A preview, from the same fallback the router uses when it cannot ask the
-  // model. On send the model decides; this only stops the strip lying about
-  // Act messages by calling every non-question a plan.
-  const predicted: Intent | null = trimmed ? guessIntent(trimmed) : null;
-
-  /**
-   * Sits inside the box's toolbar, beside the effort menu: what this message
-   * will become, whether it is kept, and whether a model is answering. The
-   * destination pill and the Keep box used to live in a strip under the box.
-   */
-  const toolbar = (
-    <>
-      <span
-        className={`flex shrink-0 items-center gap-[0.25rem] rounded-[var(--to-radius-pill)] border px-[0.5rem] py-[0.125rem] text-[0.75rem] ${
-          predicted ? "border-[var(--to-border-strong)] text-ink-2" : "border-[var(--to-border)] text-ink-3"
-        }`}
-        title="One box, two destinations: a plan is analysed, a question is answered from this chat. On send the model makes the final call; this previews the fallback guess."
-      >
-        <Sparkles className="size-3" aria-hidden />
-        {predicted ? DESTINATION_LABEL[predicted] : "Plan / Question"}
-      </span>
-      <label className="flex shrink-0 cursor-pointer items-center gap-[0.25rem] px-[0.25rem] text-[0.75rem] text-ink-3">
-        <input
-          type="checkbox"
-          checked={keep}
-          onChange={(event) => onKeepChange(event.target.checked)}
-          className="size-3 accent-[var(--to-accent)]"
-        />
-        Keep
-      </label>
-      <span
-        className="lb-mono flex shrink-0 items-center gap-[0.25rem] text-[0.6875rem] text-ink-3"
-        title={
-          aiMode === "live"
-            ? "A model key is configured on the server — sends use the live model"
-            : aiMode === "demo"
-              ? "No model key on the server — demo answers from this workspace only"
-              : "Still checking whether a model key is configured"
-        }
-      >
-        <ShieldCheck aria-hidden className="size-3" />
-        {aiMode === "live" ? "live" : aiMode === "demo" ? "demo" : "—"}
-      </span>
-    </>
-  );
-
   return (
     <div className="flex flex-col gap-[0.5rem]">
       {/* Files being read sit directly above the box, right-aligned like
@@ -162,7 +99,6 @@ export function Composer({
         headerText=""
         commands={[]}
         placeholder="Paste a plan to test it, or ask anything…"
-        toolbar={toolbar}
         value={text}
         onValueChange={setText}
         draft={draft}
@@ -195,7 +131,7 @@ export function Composer({
           }
           const message = [value, ...read.texts].filter((part) => part.trim().length > 0).join("\n\n");
           const level = (effort && levelFromLabel(effort)) || thinking;
-          await onSend(message, keep, level, read.attached.length > 0 ? read.attached : undefined);
+          await onSend(message, false, level, read.attached.length > 0 ? read.attached : undefined);
         }}
         onStop={() => {
           // The run keeps going to the end: half an analysis would be a claim
