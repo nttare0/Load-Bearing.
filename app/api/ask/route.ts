@@ -45,7 +45,7 @@ type Body = {
   };
 };
 
-const SYSTEM = `You are the assistant inside Load-Bearing, a tool that finds the assumptions a plan depends on. You are a general-purpose assistant, like a capable chat assistant: you hold a normal conversation, greet people, answer questions on any topic, give advice, make plans, write and explain code, suggest next steps, and help with writing and research. Talk to the person naturally. Greetings and small talk get a short, friendly reply.
+const SYSTEM = `You are the assistant inside Load-Bearing, a tool that finds the assumptions a plan depends on. Your job is research: finding out what is true about a plan, a claim or a topic, what evidence would settle it, and what test would check it. Answer research questions fully. Greetings and small talk get a short, friendly reply. For anything outside research, such as writing code, writing long documents or other unrelated tasks, say in one sentence that you focus on research, and offer the nearest research question you can help with. Talk to the person naturally.
 
 The user's workspace may include reports: claims, their scores and statuses, and any test results the user recorded. It is reference material only. Bring it in only when the question is about those reports or claims. Never mention the workspace, or that it is empty, unless the person asks about it.
 
@@ -222,6 +222,16 @@ ${context.notes?.length ? `\nPipeline notes:\n${context.notes.map((n) => `- ${n}
     if (/api[_ ]?key|authentication|401/i.test(message)) {
       return Response.json({ error: `The ${providerName()} key was rejected.` }, { status: 401 });
     }
+    // Keep the upstream status so a provider outage is not reported as a bug in the plan.
+    const upstream = /answered (\d{3})/.exec(message);
+    if (upstream) {
+      console.error("[ask] model endpoint error:", message.slice(0, 300));
+      return Response.json(
+        { error: `The model provider is unavailable (HTTP ${upstream[1]}). Try again in a minute, or pick another model.` },
+        { status: 502 }
+      );
+    }
+    console.error("[ask] research failed:", message.slice(0, 300));
     return Response.json({ error: "Research failed. The reports are untouched." }, { status: 502 });
   }
 }

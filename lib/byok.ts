@@ -101,11 +101,12 @@ export const COMPATIBLE_PRESETS: CompatiblePreset[] = [
     id: "nvidia",
     label: "NVIDIA NIM",
     baseUrl: "https://integrate.api.nvidia.com/v1",
-    model: "meta/llama-3.3-70b-instruct",
+    // IDs as NVIDIA's own model list serves them (checked against the catalogue).
+    model: "nvidia/nemotron-3.5-lightning-30b-a3b",
     models: [
-      "meta/llama-3.3-70b-instruct",
-      "meta/llama-3.1-8b-instruct",
-      "nvidia/llama-3.1-nemotron-70b-instruct",
+      "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "z-ai/glm-5.3-flash",
+      "minimaxai/minimax-m3.1-flash",
     ],
   },
 ];

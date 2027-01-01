@@ -42,6 +42,8 @@ export interface ReadFilesResult {
    * the person is told what actually happened to their file.
    */
   failed: { name: string; reason?: string }[];
+  /** Files whose text was cut short by the extractor's length cap, by name. */
+  truncated: { name: string; kept: number }[];
   /** The person stopped the send; texts collected so far are for nothing. */
   aborted: boolean;
 }
@@ -49,6 +51,7 @@ export interface ReadFilesResult {
 interface ExtractReply {
   text?: unknown;
   pages?: unknown;
+  truncated?: unknown;
   error?: unknown;
   aborted?: boolean;
 }
@@ -104,6 +107,7 @@ export async function readFiles(
   const texts: string[] = [];
   const attached: MessageFile[] = [];
   const failed: ReadFilesResult["failed"] = [];
+  const truncated: ReadFilesResult["truncated"] = [];
   let aborted = false;
   const queue = [...files];
   const pending: PendingAttachment[] = queue.map((file) => ({
@@ -146,6 +150,9 @@ export async function readFiles(
       const text = typeof reply.text === "string" ? reply.text : undefined;
       if (text) {
         texts.push(text);
+        if (reply.truncated === true) {
+          truncated.push({ name: file.name, kept: text.length });
+        }
         attached.push({
           name: file.name,
           size: file.size,
@@ -163,5 +170,5 @@ export async function readFiles(
   } finally {
     onProgress?.([]);
   }
-  return { texts, attached, failed, aborted };
+  return { texts, attached, failed, truncated, aborted };
 }

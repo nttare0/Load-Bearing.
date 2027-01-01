@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { Check, Copy, FileDown, FlaskConical, GitBranch, RotateCcw, Sparkles } from "lucide-react";
 import { downloadAnswerPdf } from "@/lib/pdf";
 import AIAttachment from "@/components/ai-attachment";
@@ -10,6 +10,7 @@ import { PassTrace } from "@/components/PassTrace";
 import { ReasoningPanel } from "@/components/ReasoningPanel";
 import { Report } from "@/components/Report";
 import { Button } from "@/components/ui/button";
+import { GridReveal } from "@/components/ui/grid-reveal";
 import type { Analysis } from "@/lib/schema";
 import type { Message } from "@/lib/workspace";
 
@@ -101,11 +102,10 @@ export function Thread({
                 <Markdown>{message.text}</Markdown>
                 {message.images?.map((image, index) => (
                   // A picture the model made, kept in the chat.
-                  <img
+                  <MadePicture
                     key={`${message.id}-made-${index}`}
                     src={`data:${image.mime};base64,${image.data}`}
                     alt="Picture made for this question"
-                    className="max-h-[28rem] max-w-full rounded-[var(--to-radius)] border border-[var(--to-border)] object-contain"
                   />
                 ))}
                 {message.sources && message.sources.length > 0 && (
@@ -229,6 +229,54 @@ export function Thread({
           />
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * A picture the model made. It reveals as a grid when it arrives, sized to
+ * its own proportions and capped at 28rem tall, as the plain image was. If the
+ * picture cannot be read it falls back to the plain image.
+ */
+function MadePicture({ src, alt }: { src: string; alt: string }) {
+  const [shape, setShape] = useState<{ aspect: number } | "failed" | null>(null);
+
+  useEffect(() => {
+    const probe = new Image();
+    probe.onload = () => {
+      if (probe.naturalWidth > 0 && probe.naturalHeight > 0) {
+        setShape({ aspect: probe.naturalWidth / probe.naturalHeight });
+      } else {
+        setShape("failed");
+      }
+    };
+    probe.onerror = () => setShape("failed");
+    probe.src = src;
+    return () => {
+      probe.onload = null;
+      probe.onerror = null;
+    };
+  }, [src]);
+
+  if (shape === "failed") {
+    return (
+      <img
+        src={src}
+        alt={alt}
+        className="max-h-[28rem] max-w-full rounded-[var(--to-radius)] border border-[var(--to-border)] object-contain"
+      />
+    );
+  }
+  // Nothing is shown until the proportions are known, so the frame never jumps.
+  if (!shape) return null;
+  return (
+    <div className="w-full" style={{ maxWidth: `calc(28rem * ${shape.aspect})` }}>
+      <GridReveal
+        src={src}
+        alt={alt}
+        aspect={shape.aspect}
+        className="border border-[var(--to-border)]"
+      />
     </div>
   );
 }

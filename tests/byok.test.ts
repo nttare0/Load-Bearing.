@@ -123,7 +123,7 @@ test("an NVIDIA NIM key is detected from its nvapi- prefix and gets the NIM endp
   assert.equal(checked.ok, true);
   if (checked.ok) {
     assert.equal(checked.credential.baseUrl, "https://integrate.api.nvidia.com/v1");
-    assert.equal(checked.credential.model, "meta/llama-3.3-70b-instruct");
+    assert.equal(checked.credential.model, "nvidia/nemotron-3.5-lightning-30b-a3b");
   }
 });
 
@@ -266,7 +266,7 @@ test("a compatible key tested from Settings carries its base URL and model to th
   const parsed = credentialFrom(new Request("http://localhost/", { headers }));
   assert.equal(parsed.error, undefined);
   assert.equal(parsed.credential?.baseUrl, "https://integrate.api.nvidia.com/v1");
-  assert.equal(parsed.credential?.model, "meta/llama-3.3-70b-instruct");
+  assert.equal(parsed.credential?.model, "nvidia/nemotron-3.5-lightning-30b-a3b");
 });
 
 test("the NVIDIA preset offers its models, and the first one is its default", () => {

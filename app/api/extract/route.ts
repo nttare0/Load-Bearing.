@@ -5,6 +5,14 @@ export const maxDuration = 60;
 
 const MAX_BYTES = 2_000_000;
 const MAX_CHARS = 24_000;
+// PDF text is the only way a long PDF reaches the model once it is over the
+// file budget, so it gets a larger cap than other text.
+const MAX_PDF_CHARS = 100_000;
+
+/** Cuts text to the cap and says whether anything was removed. */
+function capText(text: string, max: number) {
+  return { text: text.slice(0, max), truncated: text.length > max };
+}
 
 export async function POST(request: Request) {
   const contentType = request.headers.get("content-type") ?? "";
@@ -32,7 +40,7 @@ export async function POST(request: Request) {
           );
         }
         // pages is null when the file does not say; the card then shows no count.
-        return Response.json({ text: text.slice(0, MAX_CHARS), pages: pdfPageCount(buffer) });
+        return Response.json({ ...capText(text, MAX_PDF_CHARS), pages: pdfPageCount(buffer) });
       }
 
       if (name.endsWith(".docx")) {
@@ -47,7 +55,7 @@ export async function POST(request: Request) {
             { status: 422 }
           );
         }
-        return Response.json({ text: text.slice(0, MAX_CHARS) });
+        return Response.json(capText(text, MAX_CHARS));
       }
 
       // Everything else is read as text — but only if it is text. Binary
@@ -57,7 +65,7 @@ export async function POST(request: Request) {
       const binary = binaryKindOf(buffer);
       if (binary === "image") {
         return Response.json(
-          { error: "Images can't be read yet — attach the PDF or DOCX, or paste the text." },
+          { error: "Images can't be read here. Attach pictures in the message box instead, or paste the text." },
           { status: 422 }
         );
       }
@@ -71,7 +79,7 @@ export async function POST(request: Request) {
       if (!text.trim()) {
         return Response.json({ error: "That file appears to be empty." }, { status: 422 });
       }
-      return Response.json({ text: text.slice(0, MAX_CHARS) });
+      return Response.json(capText(text, MAX_CHARS));
     }
 
     const body = (await request.json()) as { url?: string };

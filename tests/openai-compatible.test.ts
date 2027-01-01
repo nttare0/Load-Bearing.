@@ -9,7 +9,7 @@ import { z } from "zod";
  * plain replies otherwise. The real request code runs against it unchanged.
  */
 const requests: { model: string; schema: boolean }[] = [];
-const served = "meta/llama-3.3-70b-instruct";
+const served = "nvidia/nemotron-3.5-lightning-30b-a3b";
 
 const server = http.createServer((req, res) => {
   let raw = "";
