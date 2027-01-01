@@ -15,6 +15,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { SidebarControls } from "@/components/sidebar-controls";
 import { MobileBar } from "@/components/MobileBar";
 import { WorkspaceRail } from "@/components/rail/WorkspaceRail";
+import { SessionSearch } from "@/components/rail/SessionSearch";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_EFFORT, type Effort } from "@/lib/effort";
 import { guessIntent } from "@/lib/intent";
@@ -862,31 +863,44 @@ export default function Home() {
     />
   );
 
+  const sessionItems = workspaces.map((w) => ({
+    workspace: w,
+    title: titleOf(w),
+    reports: reportsOf(w, analyses).length,
+    messages: w.messages.length,
+  }));
+
   return (
     <SidebarProvider open={leftOpen} onOpenChange={setChatsOpen} className="relative min-h-dvh">
       <AppSidebar
         onCreate={() => {
           create();
         }}
+        search={
+          <SessionSearch
+            workspaces={sessionItems}
+            currentId={currentId}
+            onSelect={(id) => {
+              select(id);
+            }}
+            onDelete={remove}
+            onRename={renameSession}
+            onArchive={archiveSession}
+            onRestore={restoreSession}
+          />
+        }
         chats={
-          <>
-            <WorkspaceRail
-              workspaces={workspaces.map((w) => ({
-                workspace: w,
-                title: titleOf(w),
-                reports: reportsOf(w, analyses).length,
-                messages: w.messages.length,
-              }))}
-              currentId={currentId}
-              onSelect={(id) => {
-                select(id);
-              }}
-              onDelete={remove}
-              onRename={renameSession}
-              onArchive={archiveSession}
-              onRestore={restoreSession}
-            />
-          </>
+          <WorkspaceRail
+            workspaces={sessionItems}
+            currentId={currentId}
+            onSelect={(id) => {
+              select(id);
+            }}
+            onDelete={remove}
+            onRename={renameSession}
+            onArchive={archiveSession}
+            onRestore={restoreSession}
+          />
         }
       />
 
