@@ -224,10 +224,10 @@ export function SettingsPage({
   const keyBroken = Boolean(draft.key.trim()) && !checked.ok;
 
   return (
-    <div className="mx-auto w-full max-w-[58rem] px-[1rem] pb-[3rem] pt-[1.25rem]">
-      <div className="overflow-hidden rounded-[1rem] border border-[var(--to-border)] bg-[var(--to-surface)]">
+    <div className="mx-auto w-full max-w-[56rem] px-[1rem] pb-[3rem] pt-[2rem]">
+      <div className="overflow-hidden rounded-[1.25rem] border border-[rgba(0,0,0,0.08)] bg-[var(--to-surface)] shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
         {/* ---- chrome: the name of the window, and the way out ------------- */}
-        <div className="flex items-center justify-between border-b border-[var(--to-border)] px-[1.25rem] py-[0.875rem]">
+        <div className="flex items-center justify-between border-b border-[var(--to-border)] px-[1.5rem] py-[1rem]">
           <h1 className="text-[1rem] font-medium leading-[1.25] text-foreground">Settings</h1>
           <Link
             href="/"
@@ -241,7 +241,7 @@ export function SettingsPage({
 
         <div className="flex flex-col sm:flex-row">
           {/* ---- the rail: one entry per real section ---------------------- */}
-          <aside className="shrink-0 border-b border-[var(--to-border)] sm:flex sm:w-[13.5rem] sm:flex-col sm:border-b-0 sm:border-r">
+          <aside className="shrink-0 border-b border-[var(--to-border)] sm:flex sm:w-[15rem] sm:flex-col sm:border-b-0 sm:border-r sm:bg-[rgba(0,0,0,0.015)]">
             <nav
               aria-label="Settings sections"
               className="flex gap-[0.25rem] overflow-x-auto p-[0.75rem] sm:flex-col sm:overflow-visible"
@@ -292,22 +292,24 @@ export function SettingsPage({
           </aside>
 
           {/* ---- panels: all mounted, one shown ---------------------------- */}
-          <div className="min-w-0 flex-1 px-[1.25rem] py-[1.25rem] sm:px-[1.75rem]">
+          <div className="min-w-0 flex-1 px-[1.5rem] py-[1.5rem] sm:px-[2.25rem] sm:py-[1.75rem]">
             <section hidden={section !== "general"} aria-label="General">
               <PanelHeading
                 title="General"
                 sub="What this app is using right now."
               />
-              <div className="mb-[8px] text-[0.75rem] text-ink-3">4/4 set</div>
-              <section
-                aria-label="Currently in use"
-                className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-card)] border border-[var(--to-border)] bg-[var(--to-border)]"
-              >
-                <Fact label="Model" value={model ? prettyModel(model) : "none"} tone={mode === "live" ? "ok" : "off"} />
-                        <Fact label="Key" value={usingOwnKey ? maskKey(settings.key) : mode === "live" ? "this deployment's" : "none"} tone={usingOwnKey || mode === "live" ? "ok" : "off"} mono={usingOwnKey} />
-                        <Fact label="Thinking" value={THINKING[thinking].label} tone="ok" />
-                        <Fact label="Work is kept" value={storage === "supabase" ? "in the cloud" : "in this browser"} tone="ok" />
-              </section>
+              <div className="mb-[0.5rem] text-[0.75rem] text-ink-3">4 of 4 set</div>
+              <div className="flex flex-col">
+                <FactRow label="Model" value={model ? prettyModel(model) : "none"} tone={mode === "live" ? "ok" : "off"} />
+                <FactRow
+                  label="Key"
+                  value={usingOwnKey ? maskKey(settings.key) : mode === "live" ? "this deployment's" : "none"}
+                  tone={usingOwnKey || mode === "live" ? "ok" : "off"}
+                  mono={usingOwnKey}
+                />
+                <FactRow label="Thinking" value={THINKING[thinking].label} tone="ok" />
+                <FactRow label="Work is kept" value={storage === "supabase" ? "in the cloud" : "in this browser"} tone="ok" />
+              </div>
             </section>
 
             <section hidden={section !== "model"} aria-label="Your model">
@@ -698,7 +700,7 @@ export function SettingsPage({
                 sub="How hard the model works before it answers. It reaches the model as a thinking budget, so this is a real cost, not a preference."
               />
               <div className="flex flex-col gap-[0.5rem]">
-                <div role="radiogroup" aria-label="How hard the model thinks" className="flex flex-col gap-[0.25rem]">
+                <div role="radiogroup" aria-label="How hard the model thinks" className="flex flex-col">
                               {EFFORTS.map((effort) => {
                                 const spec = THINKING[effort];
                                 const active = effort === thinking;
@@ -709,22 +711,8 @@ export function SettingsPage({
                                     role="radio"
                                     aria-checked={active}
                                     onClick={() => onThinking(effort)}
-                                    className={`flex items-start gap-[0.5rem] rounded-[0.375rem] border px-[0.5rem] py-[0.375rem] text-left transition-colors ${
-                                      active
-                                        ? "border-[var(--to-border-strong)] bg-[var(--to-surface-2)]"
-                                        : "border-[var(--to-border)] hover:bg-[var(--to-surface-2)]"
-                                    }`}
+                                    className="flex items-center justify-between gap-[1rem] border-b border-[var(--to-border)] py-[0.875rem] text-left transition-colors hover:bg-[rgba(0,0,0,0.02)]"
                                   >
-                                    {/* A radio, drawn: filled and ringed when chosen. */}
-                                    <span
-                                      aria-hidden
-                                      className={`mt-[0.1875rem] flex size-3.5 shrink-0 items-center justify-center rounded-full border ${
-                                        active ? "border-[var(--to-accent)]" : "border-[var(--to-border-strong)]"
-                                      }`}
-                                    >
-                                      {active && <span className="size-[0.375rem] rounded-full bg-[var(--to-accent)]" />}
-                                    </span>
-
                                     <span className="flex min-w-0 flex-1 flex-col gap-[0.0625rem]">
                                       <span className="flex items-baseline gap-[0.375rem]">
                                         <span className={`text-[0.8125rem] ${active ? "text-foreground" : "text-ink-2"}`}>
@@ -736,6 +724,16 @@ export function SettingsPage({
                                       </span>
                                       <span className="text-[0.75rem] leading-[1.5] text-ink-3">{spec.detail}</span>
                                     </span>
+                                    {/* A radio, drawn: filled and ringed when chosen. */}
+                                    <span
+                                      aria-hidden
+                                      className={`flex size-3.5 shrink-0 items-center justify-center rounded-full border ${
+                                        active ? "border-[var(--to-accent)]" : "border-[var(--to-border-strong)]"
+                                      }`}
+                                    >
+                                      {active && <span className="size-[0.375rem] rounded-full bg-[var(--to-accent)]" />}
+                                    </span>
+
                                   </button>
                                 );
                               })}
@@ -865,7 +863,7 @@ function PanelHeading({
   aside?: ReactNode;
 }) {
   return (
-    <div className="mb-[1.25rem] flex items-start justify-between gap-[1rem]">
+    <div className="mb-[1rem] flex items-start justify-between gap-[1rem] border-b border-[var(--to-border)] pb-[1rem]">
       <div className="min-w-0">
         <h2 className="text-[1.125rem] font-medium leading-[1.3] text-foreground">{title}</h2>
         <p className="mt-[0.25rem] text-[0.8125rem] leading-[1.5] text-ink-3">{sub}</p>
@@ -875,8 +873,8 @@ function PanelHeading({
   );
 }
 
-/** One fact about the current state, with no control on it. */
-function Fact({
+/** A setting shown as a row: the name on the left, its value on the right. */
+function FactRow({
   label,
   value,
   tone,
@@ -888,12 +886,10 @@ function Fact({
   mono?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-[0.0625rem] bg-[var(--to-surface)] px-[0.625rem] py-[0.4375rem]">
-      <span className="lb-mono text-[0.5625rem] uppercase tracking-[0.06em] text-ink-3">
-        {label}
-      </span>
+    <div className="flex items-center justify-between gap-[1rem] border-b border-[var(--to-border)] py-[0.875rem] last:border-b-0">
+      <span className="text-[0.875rem] text-foreground">{label}</span>
       <span
-        className={`truncate text-[0.75rem] ${tone === "ok" ? "text-ink-2" : "text-ink-3"} ${
+        className={`min-w-0 truncate text-right text-[0.8125rem] ${tone === "ok" ? "text-ink-2" : "text-ink-3"} ${
           mono ? "font-mono" : ""
         }`}
         title={value}
