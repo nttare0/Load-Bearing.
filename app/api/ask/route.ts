@@ -1,4 +1,6 @@
-import { hasApiKey, prose, providerName } from "@/lib/ai";
+import { hasApiKey, prose, provider, providerName } from "@/lib/ai";
+import { generateImage } from "@/lib/gemini";
+import { parseChatImages, wantsImage } from "@/lib/images";
 import { credentialFrom, withVisitor } from "@/lib/visitor";
 import { thinkingFor } from "@/lib/effort";
 import type { Analysis } from "@/lib/schema";
@@ -24,6 +26,8 @@ type Turn = { role: "user" | "assistant"; content: string };
 
 type Body = {
   question?: string;
+  /** Pictures attached to the question, already shrunk by the browser. */
+  images?: unknown;
   /** quick | think | deep — the composer's chosen level. */
   effort?: string;
   history?: Turn[];
@@ -53,7 +57,8 @@ Rules, in order:
 - Answer the question fully and clearly. Be concise when the question is simple; go into detail when it needs it. Use short headings, lists, or code blocks where they help. Do not pad, and do not restate the question.
 - For code, give working code in a fenced block with the language named, and say briefly what it does and any assumption it makes.
 - When you refer to a claim, name its ref (e.g. C3) so the user can find it.
-- If the person asks what to do next about a plan, prefer the untested load-bearing claims.`;
+- If the person asks what to do next about a plan, prefer the untested load-bearing claims.
+- When pictures are attached to the question, look at them and answer about what they show.`;
 
 
 /** Demo mode has no model, so it answers from the data it was given, honestly. */
@@ -119,6 +124,40 @@ export async function POST(request: Request) {
     return Response.json({ answer: demoAnswer(body), mode: "demo", basis: "workspace" });
   }
 
+  const images = parseChatImages(body.images);
+  if (images === null) {
+    return Response.json({ error: "Those pictures could not be read. Attach up to four images." }, { status: 400 });
+  }
+
+  // A request for a picture goes to the image model. Only Gemini makes pictures;
+  // the other providers say so rather than inventing one.
+  if (wantsImage(question)) {
+    try {
+      const made = await withVisitor(credential, async () =>
+        provider() === "gemini" ? generateImage({ prompt: question, images }) : null
+      );
+      if (!made) {
+        return Response.json({
+          answer: "Making pictures runs on Gemini. Choose Gemini in Settings, then ask again.",
+          mode: "live",
+          basis: "general",
+        });
+      }
+      return Response.json({
+        answer: made.text || "Here is the picture.",
+        mode: "live",
+        basis: "general",
+        images: [made.image],
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/rate|429|529|overloaded/i.test(message)) {
+        return Response.json({ error: "The model is rate-limiting right now. Wait a minute." }, { status: 429 });
+      }
+      return Response.json({ error: "Making the picture failed. The reports are untouched." }, { status: 502 });
+    }
+  }
+
   const context = body.context ?? {};
   const claims = (context.claims ?? [])
     .map(
@@ -147,6 +186,7 @@ ${context.notes?.length ? `\nPipeline notes:\n${context.notes.map((n) => `- ${n}
       system: SYSTEM,
       maxTokens: 2048,
       search: true,
+      images,
       thinkingLevel: thinkingFor(body.effort),
       turns: [
         { role: "user", content: `For reference, here are the reports in this workspace. Use them only if my question is about them.\n\n${workspace}` },

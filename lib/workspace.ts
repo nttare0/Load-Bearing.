@@ -1,5 +1,6 @@
 import type { Analysis } from "./schema";
 import type { Folder, Resource } from "./resources";
+import { type ChatImage, isChatImage } from "./images";
 
 /**
  * Workspaces.
@@ -69,6 +70,11 @@ export type Message = {
   passes?: { stage: string; ms: number }[];
   /** Files attached to this turn, as metadata only. */
   files?: MessageFile[];
+  /**
+   * Pictures in this turn: attached by the person, or made by the model. Kept
+   * in the chat itself, shrunk on the way in, so they survive a reload.
+   */
+  images?: ChatImage[];
   /** Naming what this turn looked at, so a thread is auditable. */
   lookedAt?: { analyses: number; claims: number; tested: number };
   /**
@@ -424,6 +430,7 @@ function isMessage(value: unknown): value is Message {
     (value.passes === undefined || isArrayOf(value.passes, isMessagePass)) &&
     (value.lookedAt === undefined || isMessageLookedAt(value.lookedAt)) &&
     (value.files === undefined || isArrayOf(value.files, isMessageFile)) &&
+    (value.images === undefined || isArrayOf(value.images, isChatImage)) &&
     (value.sources === undefined || isArrayOf(value.sources, isMessageSource)) &&
     (value.reasoning === undefined || isArrayOf(value.reasoning, isMessageReasoning));
 }

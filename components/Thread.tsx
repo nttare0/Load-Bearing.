@@ -70,6 +70,15 @@ export function Thread({
                   />
                 </div>
               ))}
+              {message.images?.map((image, index) => (
+                // The picture the person attached, as it was sent (shrunk).
+                <img
+                  key={`${message.id}-image-${index}`}
+                  src={`data:${image.mime};base64,${image.data}`}
+                  alt="Attached picture"
+                  className="max-h-[18rem] max-w-[min(24rem,100%)] rounded-[1rem] border border-[var(--to-border)] object-contain"
+                />
+              ))}
               {message.text.trim() && (
                 <p
                   title={new Date(message.at).toLocaleString()}
@@ -89,6 +98,15 @@ export function Thread({
             {message.kind === "answer" && (
               <div className="flex flex-col gap-[0.5rem]">
                 <Markdown>{message.text}</Markdown>
+                {message.images?.map((image, index) => (
+                  // A picture the model made, kept in the chat.
+                  <img
+                    key={`${message.id}-made-${index}`}
+                    src={`data:${image.mime};base64,${image.data}`}
+                    alt="Picture made for this question"
+                    className="max-h-[28rem] max-w-full rounded-[var(--to-radius)] border border-[var(--to-border)] object-contain"
+                  />
+                ))}
                 {message.sources && message.sources.length > 0 && (
                   <ol className="flex max-w-[720px] flex-col gap-[0.25rem] text-[0.8125rem] text-ink-2">
                     {message.sources.map((source) => (

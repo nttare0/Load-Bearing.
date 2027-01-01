@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { visitorCredential } from "./visitor";
+import type { ChatImage } from "./images";
 import {
   geminiKey,
   geminiModel,
@@ -307,6 +308,8 @@ export async function prose(opts: {
   thinkingLevel?: string | null;
   /** Ask the provider to search the web before answering, where it can. */
   search?: boolean;
+  /** Pictures for the last user turn. Search is not used when there are any. */
+  images?: ChatImage[];
 }): Promise<{
   text: string;
   model: string;
@@ -319,9 +322,13 @@ export async function prose(opts: {
   const transcript = opts.turns
     .map((turn) => `${turn.role === "user" ? "Q" : "A"}: ${turn.content}`)
     .join("\n\n");
+  const images = opts.images ?? [];
+  // The search paths take plain text; a question with pictures is answered
+  // from the pictures, plainly.
+  const search = opts.search && images.length === 0;
 
   if (provider() === "gemini") {
-    if (opts.search) {
+    if (search) {
       try {
         const grounded = await groundedGenerate({
           system: opts.system,
@@ -343,6 +350,7 @@ export async function prose(opts: {
     const result = await generate({
       system: opts.system,
       user: transcript,
+      images,
       maxTokens: opts.maxTokens ?? 1024,
       temperature: 0.3,
       thinkingLevel: opts.thinkingLevel,
@@ -351,7 +359,7 @@ export async function prose(opts: {
   }
 
   if (provider() === "openai" || provider() === "openai-compatible") {
-    if (opts.search && isNativeOpenAI()) {
+    if (search && isNativeOpenAI()) {
       try {
         const searched = await searchGenerate({
           system: opts.system,
@@ -371,6 +379,7 @@ export async function prose(opts: {
     const result = await generateOpenAI({
       system: opts.system,
       turns: opts.turns,
+      images,
       maxTokens: opts.maxTokens ?? 1024,
       temperature: 0.3,
       thinkingLevel: opts.thinkingLevel,
@@ -378,14 +387,17 @@ export async function prose(opts: {
     return { text: result.text.trim(), model: result.model };
   }
 
-  if (opts.search) {
+  // The last user turn carries the pictures, as image blocks before its text.
+  const anthropicTurns = withImagesOnLastUser(opts.turns, images);
+
+  if (search) {
     try {
       const searchedResponse = await client().messages.create({
         model: MODEL(),
         max_tokens: opts.maxTokens ?? 1024,
         system: opts.system,
         tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }],
-        messages: opts.turns,
+        messages: anthropicTurns,
       });
       const searchedText = searchedResponse.content
         .flatMap((block) => (block.type === "text" ? [block.text] : []))
@@ -410,7 +422,7 @@ export async function prose(opts: {
     model: MODEL(),
     max_tokens: opts.maxTokens ?? 1024,
     system: opts.system,
-    messages: opts.turns,
+    messages: anthropicTurns,
   });
   const text = response.content
     .flatMap((block) => (block.type === "text" ? [block.text] : []))
@@ -420,6 +432,27 @@ export async function prose(opts: {
 }
 
 export { GEMINI_MODELS, generate };
+
+/** Turns as Anthropic takes them: the last user turn gets its pictures as blocks. */
+function withImagesOnLastUser(
+  turns: { role: "user" | "assistant"; content: string }[],
+  images: ChatImage[]
+): Anthropic.MessageParam[] {
+  const last = turns.map((t) => t.role).lastIndexOf("user");
+  return turns.map((turn, index) => {
+    if (index !== last || images.length === 0) return { role: turn.role, content: turn.content };
+    return {
+      role: turn.role,
+      content: [
+        ...images.map((image) => ({
+          type: "image" as const,
+          source: { type: "base64" as const, media_type: image.mime, data: image.data },
+        })),
+        { type: "text" as const, text: turn.content },
+      ],
+    };
+  });
+}
 
 /**
  * The sources an Anthropic web-search reply actually returned, read off its

@@ -8,6 +8,12 @@ import AIAttachment from "@/components/ai-attachment";
 import { THINKING, type Effort } from "@/lib/effort";
 import type { MessageFile } from "@/lib/workspace";
 import { readFiles, type PendingAttachment } from "@/lib/read-files";
+import {
+  type ChatImage,
+  MAX_IMAGES,
+  isChatImageFile,
+  shrinkImage,
+} from "@/lib/images";
 
 /**
  * The composer: the Kokonut prompt box, wired to the page's send path.
@@ -54,7 +60,13 @@ export function Composer({
    * Hand the message over. The page asks `/api/intent` and dispatches to the
    * pipeline or the research route; the composer does not care which.
    */
-  onSend: (text: string, keep: boolean, effort?: string, files?: MessageFile[]) => void | Promise<void>;
+  onSend: (
+    text: string,
+    keep: boolean,
+    effort?: string,
+    files?: MessageFile[],
+    images?: ChatImage[]
+  ) => void | Promise<void>;
   busy: boolean;
   /** The pipeline stage currently running, when one is. */
   stage?: string | null;
@@ -109,10 +121,22 @@ export function Composer({
         }}
         busy={busy}
         onSubmit={async (value, _model, { effort, files, signal }) => {
+          // Pictures are shown to the model, not read as text: they are shrunk
+          // here and sent as images. Everything else is read as before.
+          const pictures = files.filter(isChatImageFile).slice(0, MAX_IMAGES);
+          const documents = files.filter((file) => !isChatImageFile(file));
+          const images: ChatImage[] = [];
+          for (const picture of pictures) {
+            try {
+              images.push(await shrinkImage(picture));
+            } catch {
+              toast.message(`Could not read ${picture.name}, so it was not sent.`);
+            }
+          }
           const read =
-            files.length > 0
+            documents.length > 0
               ? await readFiles(
-                  files,
+                  documents,
                   (pending) => onAttachProgress?.(pending.length > 0 ? pending : null),
                   signal
                 )
@@ -129,9 +153,17 @@ export function Composer({
                 : `Could not read ${f.name}, so it was not sent.`
             );
           }
-          const message = [value, ...read.texts].filter((part) => part.trim().length > 0).join("\n\n");
+          const typed = [value, ...read.texts].filter((part) => part.trim().length > 0).join("\n\n");
+          // A picture with no words still asks something: say what is wanted.
+          const message = typed || (images.length > 0 ? "What is in this picture?" : "");
           const level = (effort && levelFromLabel(effort)) || thinking;
-          await onSend(message, false, level, read.attached.length > 0 ? read.attached : undefined);
+          await onSend(
+            message,
+            false,
+            level,
+            read.attached.length > 0 ? read.attached : undefined,
+            images.length > 0 ? images : undefined
+          );
         }}
         onStop={() => {
           // The run keeps going to the end: half an analysis would be a claim

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { visitorCredential } from "./visitor";
 import { GEMINI_MODEL_CHOICES } from "./byok";
+import { type ChatImage, isChatImageType } from "./images";
 
 /**
  * Gemini, over its REST API.
@@ -111,7 +112,7 @@ export function geminiThinking(): string {
   return process.env.GEMINI_THINKING ?? "low";
 }
 
-type Part = { text?: string };
+type Part = { text?: string; inlineData?: { mimeType?: string; data?: string } };
 type Candidate = {
   content?: { parts?: Part[] };
   finishReason?: string;
@@ -133,6 +134,8 @@ type GeminiResponse = {
 export type GeminiCall = {
   system?: string;
   user: string;
+  /** Pictures sent with the question, before the text. */
+  images?: ChatImage[];
   maxTokens?: number;
   /** Ask for JSON constrained to this schema. */
   schema?: z.ZodType;
@@ -155,6 +158,49 @@ export type GeminiResult = {
   truncated: boolean;
 };
 
+/** The model that makes and edits pictures. Checked against the live API by hand. */
+export const GEMINI_IMAGE_MODEL = "gemini-2.5-flash-image";
+
+function imageParts(images: ChatImage[] | undefined): { inlineData: { mimeType: string; data: string } }[] {
+  return (images ?? []).map((image) => ({ inlineData: { mimeType: image.mime, data: image.data } }));
+}
+
+export type GeneratedPicture = { text: string; image: ChatImage; model: string };
+
+/**
+ * Make a picture from a prompt, optionally from pictures already in the chat
+ * (edit, restyle, combine). Returns the picture and any words the model gave
+ * with it. Throws when the model returns no picture.
+ */
+export async function generateImage(opts: {
+  prompt: string;
+  images?: ChatImage[];
+  maxTokens?: number;
+}): Promise<GeneratedPicture> {
+  const key = geminiKey();
+  if (!key) throw new Error("GEMINI_API_KEY is not set");
+  const body = {
+    contents: [{ role: "user", parts: [...imageParts(opts.images), { text: opts.prompt }] }],
+    generationConfig: {
+      responseModalities: ["TEXT", "IMAGE"],
+      maxOutputTokens: opts.maxTokens ?? 2048,
+    },
+  };
+  const response = await post(GEMINI_IMAGE_MODEL, key, body);
+  if (response.error) throw new Error(response.error.message ?? "the image model refused the request");
+  const parts = response.candidates?.[0]?.content?.parts ?? [];
+  const text = parts.map((part) => part.text ?? "").join("").trim();
+  const picture = parts.find((part) => part.inlineData?.data && isChatImageType(part.inlineData.mimeType));
+  if (!picture?.inlineData?.data || !isChatImageType(picture.inlineData.mimeType)) {
+    throw new Error("the image model returned no picture");
+  }
+  return {
+    text,
+    image: { mime: picture.inlineData.mimeType, data: picture.inlineData.data },
+    model: GEMINI_IMAGE_MODEL,
+  };
+}
+
 export async function generate(opts: GeminiCall): Promise<GeminiResult> {
   const key = geminiKey();
   if (!key) throw new Error("GEMINI_API_KEY is not set");
@@ -164,7 +210,7 @@ export async function generate(opts: GeminiCall): Promise<GeminiResult> {
   let why: string | null = null;
   const body: Record<string, unknown> = {
     systemInstruction: opts.system ? { parts: [{ text: opts.system }] } : undefined,
-    contents: [{ role: "user", parts: [{ text: opts.user }] }],
+    contents: [{ role: "user", parts: [...imageParts(opts.images), { text: opts.user }] }],
     generationConfig: {
       maxOutputTokens: opts.maxTokens ?? 4096,
       temperature: opts.temperature ?? 0.4,
