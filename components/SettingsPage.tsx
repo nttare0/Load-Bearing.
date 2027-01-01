@@ -228,7 +228,7 @@ export function SettingsPage({
 
   return (
     <div className="mx-auto w-full max-w-[56rem] px-[1rem] pb-[3rem] pt-[2rem]">
-      <div className="overflow-hidden rounded-[1.25rem] border border-[rgba(0,0,0,0.08)] bg-[var(--to-surface)] shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
+      <div className="overflow-hidden rounded-[1.25rem] border border-[color-mix(in_srgb,var(--foreground)_8%,transparent)] bg-[var(--to-surface)] shadow-[0_24px_64px_rgba(0,0,0,0.12)]">
         {/* ---- chrome: the name of the window, and the way out ------------- */}
         <div className="flex items-center justify-between border-b border-[var(--to-border)] px-[1.5rem] py-[1rem]">
           <h1 className="text-[1rem] font-medium leading-[1.25] text-foreground">Settings</h1>
@@ -244,7 +244,7 @@ export function SettingsPage({
 
         <div className="flex flex-col sm:flex-row">
           {/* ---- the rail: one entry per real section ---------------------- */}
-          <aside className="shrink-0 border-b border-[var(--to-border)] sm:flex sm:w-[15rem] sm:flex-col sm:border-b-0 sm:border-r sm:bg-[rgba(0,0,0,0.015)]">
+          <aside className="shrink-0 border-b border-[var(--to-border)] sm:flex sm:w-[15rem] sm:flex-col sm:border-b-0 sm:border-r sm:bg-[color-mix(in_srgb,var(--foreground)_1.5%,transparent)]">
             <nav
               aria-label="Settings sections"
               className="flex gap-[0.25rem] overflow-x-auto p-[0.75rem] sm:flex-col sm:overflow-visible"
@@ -721,7 +721,7 @@ export function SettingsPage({
                                     role="radio"
                                     aria-checked={active}
                                     onClick={() => onThinking(effort)}
-                                    className="flex items-center justify-between gap-[1rem] border-b border-[var(--to-border)] py-[0.875rem] text-left transition-colors hover:bg-[rgba(0,0,0,0.02)]"
+                                    className="flex items-center justify-between gap-[1rem] border-b border-[var(--to-border)] py-[0.875rem] text-left transition-colors hover:bg-[color-mix(in_srgb,var(--foreground)_2%,transparent)]"
                                   >
                                     <span className="flex min-w-0 flex-1 flex-col gap-[0.0625rem]">
                                       <span className="flex items-baseline gap-[0.375rem]">

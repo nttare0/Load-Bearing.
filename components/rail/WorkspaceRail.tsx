@@ -68,7 +68,7 @@ export function WorkspaceRail({
         ))}
 
         {rows.length === 0 && (
-          <li className="px-2 py-2 text-xs leading-relaxed text-[#6B6B6B]">Your saved analyses will appear here.</li>
+          <li className="px-2 py-2 text-xs leading-relaxed text-ink-3">Your saved analyses will appear here.</li>
         )}
       </ul>
 
@@ -76,7 +76,7 @@ export function WorkspaceRail({
         <button
           type="button"
           onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-          className="flex h-9 w-full items-center rounded-[8px] px-2 text-left text-sm text-[#6B6B6B] hover:bg-[rgba(0,0,0,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
+          className="flex h-9 w-full items-center rounded-[8px] px-2 text-left text-sm text-ink-3 hover:bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
         >
           Load more sessions
         </button>

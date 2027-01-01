@@ -76,7 +76,7 @@ export function SessionRow({
         className={`group/row relative flex h-9 items-center gap-1 rounded-[8px] px-2 transition-colors ${
           branch ? "ml-4" : ""
         } ${
-          active ? "bg-[rgba(0,0,0,0.06)]" : "hover:bg-[rgba(0,0,0,0.04)]"
+          active ? "bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)]" : "hover:bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)]"
         }`}
       >
         <button
@@ -86,8 +86,8 @@ export function SessionRow({
           aria-current={active ? "page" : undefined}
           className="flex h-full min-w-0 flex-1 items-center rounded-[8px] text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
         >
-          {branch && <GitBranch aria-hidden className="mr-1.5 size-[14px] shrink-0 text-[#6B6B6B]" />}
-          <span className={`block min-w-0 truncate ${archived ? "text-[#6B6B6B]" : "text-[#141414]"}`}>{title}</span>
+          {branch && <GitBranch aria-hidden className="mr-1.5 size-[14px] shrink-0 text-ink-3" />}
+          <span className={`block min-w-0 truncate ${archived ? "text-ink-3" : "text-foreground"}`}>{title}</span>
         </button>
 
         <button
@@ -96,8 +96,8 @@ export function SessionRow({
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((value) => !value)}
-          className={`flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#6B6B6B] transition-opacity hover:bg-[rgba(0,0,0,0.06)] hover:text-[#141414] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] pointer-coarse:opacity-100 ${
-            menuOpen ? "bg-[rgba(0,0,0,0.06)] text-[#141414] opacity-100" : "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
+          className={`flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-3 transition-opacity hover:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] pointer-coarse:opacity-100 ${
+            menuOpen ? "bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] text-foreground opacity-100" : "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
           }`}
         >
           <MoreHorizontal aria-hidden className="size-[18px]" />
@@ -107,7 +107,7 @@ export function SessionRow({
           <div
             role="menu"
             aria-label={`Actions for ${title}`}
-            className="absolute right-0 top-full z-30 mt-1 w-52 rounded-xl border border-[rgba(0,0,0,0.08)] bg-[#FAF9F7] p-1.5 text-[#141414] shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+            className="absolute right-0 top-full z-30 mt-1 w-52 rounded-xl border border-[color-mix(in_srgb,var(--foreground)_8%,transparent)] bg-[var(--to-surface)] p-1.5 text-foreground shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
           >
             <MenuItem
               icon={<Pencil aria-hidden className="size-[18px]" />}
@@ -142,7 +142,7 @@ export function SessionRow({
               </MenuItem>
             )}
 
-            <div role="separator" className="my-1 h-px bg-[rgba(0,0,0,0.08)]" />
+            <div role="separator" className="my-1 h-px bg-[color-mix(in_srgb,var(--foreground)_8%,transparent)]" />
 
             <MenuItem
               danger
@@ -197,8 +197,8 @@ function MenuItem({
       type="button"
       role="menuitem"
       onClick={onClick}
-      className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm hover:bg-[rgba(0,0,0,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] ${
-        danger ? "text-[var(--to-danger)]" : "text-[#141414]"
+      className={`flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm hover:bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] ${
+        danger ? "text-[var(--to-danger)]" : "text-foreground"
       }`}
     >
       {icon}

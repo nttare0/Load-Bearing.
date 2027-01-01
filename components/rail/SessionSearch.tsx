@@ -107,10 +107,10 @@ export function SessionSearch({
             className={`group/search ${SIDEBAR_ROW} border-0 bg-transparent`}
           >
             <Search />
-            <span className="min-w-0 flex-1 truncate text-[#141414] group-data-[collapsible=icon]:hidden">Search</span>
+            <span className="min-w-0 flex-1 truncate text-foreground group-data-[collapsible=icon]:hidden">Search</span>
             <kbd
               aria-hidden
-              className="pointer-events-none shrink-0 rounded border border-[rgba(0,0,0,0.08)] px-1 font-sans text-[10px] leading-4 text-[#6B6B6B] opacity-0 transition-opacity group-hover/search:opacity-100 group-focus-visible/search:opacity-100 group-data-[collapsible=icon]:hidden"
+              className="pointer-events-none shrink-0 rounded border border-[color-mix(in_srgb,var(--foreground)_8%,transparent)] px-1 font-sans text-[10px] leading-4 text-ink-3 opacity-0 transition-opacity group-hover/search:opacity-100 group-focus-visible/search:opacity-100 group-data-[collapsible=icon]:hidden"
             >
               {hint}
             </kbd>
@@ -129,13 +129,13 @@ export function SessionSearch({
                 setQuery("");
               }
             }}
-            className="fixed left-1/2 top-[12vh] z-50 flex max-h-[70vh] w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-[rgba(0,0,0,0.08)] bg-[#FAF9F7] text-[#141414] shadow-xl focus:outline-none"
+            className="fixed left-1/2 top-[12vh] z-50 flex max-h-[70vh] w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-[color-mix(in_srgb,var(--foreground)_8%,transparent)] bg-[var(--to-surface)] text-foreground shadow-xl focus:outline-none"
           >
             <Dialog.Title className="sr-only">Search conversations</Dialog.Title>
             <Dialog.Description className="sr-only">Find a chat by its title or content.</Dialog.Description>
 
-            <div className="flex items-center gap-2 border-b border-[rgba(0,0,0,0.08)] px-4 py-3">
-              <Search aria-hidden className="size-[18px] shrink-0 text-[#6B6B6B]" />
+            <div className="flex items-center gap-2 border-b border-[color-mix(in_srgb,var(--foreground)_8%,transparent)] px-4 py-3">
+              <Search aria-hidden className="size-[18px] shrink-0 text-ink-3" />
               <input
                 ref={inputRef}
                 type="search"
@@ -144,7 +144,7 @@ export function SessionSearch({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search conversations"
                 aria-label="Search conversations"
-                className="min-w-0 flex-1 bg-transparent text-sm text-[#141414] outline-none placeholder:text-[#6B6B6B] [&::-webkit-search-cancel-button]:hidden"
+                className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-ink-3 [&::-webkit-search-cancel-button]:hidden"
               />
               {query && (
                 <button
@@ -154,7 +154,7 @@ export function SessionSearch({
                     setQuery("");
                     inputRef.current?.focus();
                   }}
-                  className="flex size-7 shrink-0 items-center justify-center rounded-md text-[#6B6B6B] hover:bg-[rgba(0,0,0,0.04)] hover:text-[#141414] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
+                  className="flex size-7 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
                 >
                   <X aria-hidden className="size-[18px]" />
                 </button>
@@ -163,8 +163,8 @@ export function SessionSearch({
                 type="button"
                 aria-pressed={includeArchived}
                 onClick={() => setIncludeArchived((value) => !value)}
-                className={`flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] px-2 text-xs text-[#141414] hover:bg-[rgba(0,0,0,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] ${
-                  includeArchived ? "bg-[rgba(0,0,0,0.06)]" : "border border-[rgba(0,0,0,0.08)]"
+                className={`flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] px-2 text-xs text-foreground hover:bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] ${
+                  includeArchived ? "bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)]" : "border border-[color-mix(in_srgb,var(--foreground)_8%,transparent)]"
                 }`}
               >
                 <Archive aria-hidden className="size-[18px]" />
@@ -189,13 +189,13 @@ export function SessionSearch({
               ))}
 
               {query !== debouncedQuery && (
-                <li role="status" className="px-2 py-4 text-sm text-[#6B6B6B]">
+                <li role="status" className="px-2 py-4 text-sm text-ink-3">
                   Searching conversations…
                 </li>
               )}
 
               {matches.length === 0 && query === debouncedQuery && (
-                <li className="px-2 py-4 text-sm leading-relaxed text-[#6B6B6B]">
+                <li className="px-2 py-4 text-sm leading-relaxed text-ink-3">
                   {query.trim() && archivedMatches > 0
                     ? "Matching archived sessions are hidden. Turn on Include archived to see them."
                     : query.trim()
@@ -209,7 +209,7 @@ export function SessionSearch({
               <button
                 type="button"
                 onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-                className="m-2 flex h-9 shrink-0 items-center justify-center rounded-[8px] text-sm text-[#6B6B6B] hover:bg-[rgba(0,0,0,0.04)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
+                className="m-2 flex h-9 shrink-0 items-center justify-center rounded-[8px] text-sm text-ink-3 hover:bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
               >
                 Load more sessions
               </button>
