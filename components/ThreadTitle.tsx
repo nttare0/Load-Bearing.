@@ -1,32 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Pencil } from "lucide-react";
 
 /**
  * The thread's name, top-left, as a control rather than a heading.
  *
- * The reference puts the thing you are working on in the corner with a caret
- * beside it: clicking it switches what you are looking at, and renames it in
- * place. Nothing here is a separate settings screen, because a workspace is one
- * name and a list of reports.
+ * Its only job is renaming. The menu offers "Rename this workspace" and
+ * nothing else: switching, creating and deleting chats happen in the chat
+ * list, not here.
  */
 export function ThreadTitle({
   name,
-  workspaces,
-  currentId,
   onRename,
-  onSelect,
-  onDelete,
-  onCreate,
 }: {
   name: string;
-  workspaces: { id: string; name: string; reports: number }[];
-  currentId: string | null;
   onRename: (name: string) => void;
-  onSelect: (id: string) => void;
-  onDelete: (id: string) => void;
-  onCreate: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
@@ -87,70 +76,21 @@ export function ThreadTitle({
       {open && (
         <div
           role="menu"
-          aria-label="Workspaces"
+          aria-label="Workspace"
           className="absolute left-0 top-[2.125rem] z-50 w-[16rem] rounded-xl border border-[color-mix(in_srgb,var(--foreground)_8%,transparent)] bg-[var(--to-surface)] p-1.5 text-foreground shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
         >
-          <div className="flex h-7 items-center justify-between px-2">
-            <span className="lb-label text-[0.625rem] text-ink-3">Workspaces</span>
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                onCreate();
-              }}
-              className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-ink-3 hover:bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
-            >
-              <Plus aria-hidden className="size-[18px]" /> New
-            </button>
-          </div>
-
-          <ul className="max-h-[16rem] overflow-y-auto">
-            {workspaces.map((workspace) => {
-              const active = workspace.id === currentId;
-              return (
-                <li key={workspace.id} className="group/row flex items-center">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      onSelect(workspace.id);
-                      setOpen(false);
-                    }}
-                    className="flex h-8 min-w-0 flex-1 items-center rounded-md px-2 text-left text-sm hover:bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
-                  >
-                    <span className={`min-w-0 truncate ${active ? "font-medium text-foreground" : "text-foreground"}`}>
-                      {workspace.name}
-                    </span>
-                  </button>
-                  {workspaces.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => onDelete(workspace.id)}
-                      aria-label={`Delete ${workspace.name}`}
-                      className="flex size-7 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] hover:text-[var(--to-danger)] focus-visible:text-[var(--to-danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C] pointer-coarse:opacity-100 opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
-                    >
-                      <Trash2 aria-hidden className="size-[18px]" />
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-
-          <div className="mt-1 border-t border-[color-mix(in_srgb,var(--foreground)_8%,transparent)] pt-1">
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                setDraft(name);
-              }}
-              className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm text-foreground hover:bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
-            >
-              <Pencil aria-hidden className="size-[18px]" />
-              Rename this workspace
-            </button>
-          </div>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              setDraft(name);
+            }}
+            className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm text-foreground hover:bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#BA5B3C]"
+          >
+            <Pencil aria-hidden className="size-[18px]" />
+            Rename this workspace
+          </button>
         </div>
       )}
     </div>

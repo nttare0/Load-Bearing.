@@ -976,18 +976,9 @@ export default function Home() {
         {threaded ? (
           <TopBar
             name={currentTitle}
-            workspaces={workspaces.map((w) => ({
-              id: w.id,
-              name: w.name,
-              reports: reportsOf(w, analyses).length,
-            }))}
-            currentId={currentId}
             chatsOpen={chats.isOpen}
             onToggleChats={chats.toggle}
             onRename={rename}
-            onSelect={select}
-            onDelete={remove}
-            onCreate={create}
           />
         ) : (
           /* A new workspace keeps the bare canvas: the question and the box. */
