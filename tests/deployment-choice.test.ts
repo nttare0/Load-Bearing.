@@ -67,7 +67,7 @@ test("an unknown deployment provider or a malformed model is refused", () => {
 });
 
 test("the deployment options list only configured providers, and never a key", () => {
-  withEnv({ GEMINI_API_KEY: FAKE_GEMINI, ANTHROPIC_API_KEY: undefined, OPENAI_API_KEY: FAKE_NVIDIA, OPENAI_BASE_URL: "https://integrate.api.nvidia.com/v1", OPENAI_MODEL: "meta/llama-3.3-70b-instruct" }, () => {
+  withEnv({ GEMINI_API_KEY: FAKE_GEMINI, ANTHROPIC_API_KEY: undefined, OPENAI_API_KEY: FAKE_NVIDIA, OPENAI_BASE_URL: "https://integrate.api.nvidia.com/v1", OPENAI_MODEL: "nvidia/nemotron-3.5-lightning-30b-a3b" }, () => {
     const options = deploymentOptions();
     assert.deepEqual(options.map((o) => o.provider), ["gemini", "openai"]);
     assert.equal(options[1].label, "NVIDIA NIM");

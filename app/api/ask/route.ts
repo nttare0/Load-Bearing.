@@ -222,6 +222,16 @@ ${context.notes?.length ? `\nPipeline notes:\n${context.notes.map((n) => `- ${n}
     if (/api[_ ]?key|authentication|401/i.test(message)) {
       return Response.json({ error: `The ${providerName()} key was rejected.` }, { status: 401 });
     }
+    // Keep the upstream status so a provider outage is not reported as a bug in the plan.
+    const upstream = /answered (\d{3})/.exec(message);
+    if (upstream) {
+      console.error("[ask] model endpoint error:", message.slice(0, 300));
+      return Response.json(
+        { error: `The model provider is unavailable (HTTP ${upstream[1]}). Try again in a minute, or pick another model.` },
+        { status: 502 }
+      );
+    }
+    console.error("[ask] research failed:", message.slice(0, 300));
     return Response.json({ error: "Research failed. The reports are untouched." }, { status: 502 });
   }
 }
